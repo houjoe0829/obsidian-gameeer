@@ -1,0 +1,10 @@
+node_modules/
+dist/
+main.js
+*.js.map
+.superpowers/
+.claude/
+release/
+
+.DS_Store
+.Codex/

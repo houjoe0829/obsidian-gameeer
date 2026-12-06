@@ -1,0 +1,1480 @@
+/* Gameeer — aligned with Reeeder's calm, content-first Obsidian surface */
+
+.gameeer-view-content {
+  padding: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.gameeer-lib {
+  --ge-bg: var(--background-primary);
+  --ge-text: var(--text-normal);
+  --ge-muted: var(--text-muted);
+  --ge-border: var(--background-modifier-border);
+  --ge-tint: color-mix(in srgb, var(--text-normal) 4%, transparent);
+  --ge-surface: color-mix(in srgb, var(--text-normal) 2%, var(--background-primary));
+  --ge-accent: var(--interactive-accent);
+  --ge-cover-shadow: 0 2px 3px rgb(0 0 0 / 12%),
+    0 12px 16px -6px rgb(0 0 0 / 24%),
+    0 20px 26px -12px rgb(0 0 0 / 16%);
+
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  background: var(--ge-bg);
+  color: var(--ge-text);
+  font-family: var(--font-interface);
+  font-size: var(--font-ui-small, 14px);
+  overflow: hidden;
+  container-type: inline-size;
+}
+
+/* Header bar */
+.gameeer-hdr {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 20px 24px 12px;
+}
+
+.gameeer-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.gameeer-logo {
+  display: inline-flex;
+  align-items: center;
+  color: var(--ge-muted);
+}
+
+.gameeer-logo svg {
+  width: 20px;
+  height: 20px;
+}
+
+.gameeer-title {
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+}
+
+.gameeer-hdr-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.gameeer-sync-hint {
+  font-size: 12px;
+  color: var(--ge-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 280px;
+}
+
+.gameeer-sync-hint.is-error {
+  color: var(--text-error);
+}
+
+.gameeer-lib button.gameeer-action-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 5px 12px;
+  border: 1px solid var(--ge-border);
+  border-radius: var(--button-radius, 7px);
+  background: transparent;
+  color: var(--ge-text);
+  box-shadow: none;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.gameeer-lib button.gameeer-action-btn.is-icon-only {
+  width: 32px;
+  padding: 0;
+  flex-shrink: 0;
+}
+
+.gameeer-lib button.gameeer-action-btn:hover {
+  background: var(--background-modifier-hover);
+}
+
+.gameeer-lib button.gameeer-action-btn:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.gameeer-btn-icon {
+  display: inline-flex;
+  align-items: center;
+}
+
+.gameeer-btn-icon svg {
+  width: 14px;
+  height: 14px;
+}
+
+.gameeer-action-btn.is-syncing .gameeer-btn-icon svg {
+  animation: gameeer-spin 1s linear infinite;
+}
+
+@keyframes gameeer-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Main scrolling surface */
+.gameeer-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+
+/* PSN re-auth reminder banner */
+.gameeer-reauth-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 24px 12px;
+  padding: 9px 14px;
+  border: 1px solid color-mix(in srgb, var(--text-warning, #d98a00) 35%, var(--ge-border));
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--text-warning, #d98a00) 8%, var(--ge-bg));
+  font-size: 12.5px;
+  color: var(--ge-text);
+}
+
+.gameeer-reauth-text {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  line-height: 1.45;
+}
+
+.gameeer-reauth-icon {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  color: var(--text-warning, #b87300);
+}
+
+.gameeer-reauth-icon svg {
+  width: 15px;
+  height: 15px;
+}
+
+.gameeer-lib button.gameeer-reauth-btn {
+  flex-shrink: 0;
+  height: 28px;
+  padding: 0 11px;
+  border: 1px solid var(--ge-border);
+  border-radius: 6px;
+  background: var(--ge-bg);
+  color: var(--ge-text);
+  font-size: 12px;
+  font-weight: 500;
+  box-shadow: none;
+  cursor: pointer;
+}
+
+.gameeer-lib button.gameeer-reauth-btn:hover {
+  background: var(--background-modifier-hover);
+}
+
+/* Top overview strip (aligned with Reeeder .qbr-reading-overview) */
+.gameeer-overview {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 20px;
+  width: fit-content;
+  max-width: calc(100% - 48px);
+  margin: 0 24px 16px;
+  padding: 10px 16px;
+  border: 1px solid var(--ge-border);
+  border-radius: 10px;
+  background: var(--ge-surface);
+  box-sizing: border-box;
+}
+
+.gameeer-stat-block {
+  flex: 0 0 auto;
+  min-width: 72px;
+}
+
+.gameeer-stat-caption {
+  color: var(--ge-muted);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.gameeer-stat-value {
+  margin-top: 3px;
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* Filter & toolbar */
+.gameeer-toolbar {
+  padding: 0 24px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.gameeer-toolbar-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.gameeer-segmented {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 9px;
+  background: var(--ge-tint);
+}
+
+.gameeer-lib button.gameeer-seg-btn {
+  height: 30px;
+  padding: 0 12px;
+  margin: 0;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  box-shadow: none;
+  color: var(--ge-muted);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.gameeer-lib button.gameeer-seg-btn:hover {
+  color: var(--ge-text);
+  background: transparent;
+}
+
+.gameeer-lib button.gameeer-seg-btn.is-active {
+  background: var(--ge-bg);
+  color: var(--ge-text);
+  font-weight: 600;
+  box-shadow: 0 0 0 1px var(--ge-border), 0 1px 2px rgb(0 0 0 / 6%);
+}
+
+.gameeer-toolbar-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.gameeer-search-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.gameeer-search-icon {
+  position: absolute;
+  left: 9px;
+  display: inline-flex;
+  color: var(--ge-muted);
+  pointer-events: none;
+}
+
+.gameeer-search-icon svg {
+  width: 14px;
+  height: 14px;
+}
+
+.gameeer-lib input.gameeer-search-input {
+  height: 32px;
+  width: 188px;
+  padding: 0 10px 0 30px;
+  border: 1px solid var(--ge-border);
+  border-radius: 7px;
+  background: var(--ge-bg);
+  color: var(--ge-text);
+  font-size: 13px;
+  box-shadow: none;
+}
+
+.gameeer-lib input.gameeer-search-input:focus {
+  border-color: var(--ge-accent);
+  box-shadow: none;
+}
+
+.gameeer-lib button.gameeer-sort-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  height: 32px;
+  min-width: 108px;
+  padding: 0 9px 0 11px;
+  border: 1px solid var(--ge-border);
+  border-radius: 7px;
+  background-color: var(--ge-bg);
+  color: var(--ge-text);
+  font-size: 12.5px;
+  font-weight: 450;
+  box-shadow: none;
+  cursor: pointer;
+}
+
+.gameeer-lib button.gameeer-sort-btn:hover {
+  background-color: var(--background-modifier-hover);
+}
+
+.gameeer-sort-chevron {
+  display: inline-flex;
+  align-items: center;
+  color: var(--ge-muted);
+}
+
+.gameeer-sort-chevron svg {
+  width: 14px;
+  height: 14px;
+}
+
+.gameeer-toolbar-subrow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.gameeer-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.gameeer-lib button.gameeer-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 28px;
+  padding: 0 11px;
+  margin: 0;
+  border: 1px solid var(--ge-border);
+  border-radius: 999px;
+  background: transparent;
+  box-shadow: none;
+  color: var(--ge-muted);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.gameeer-chip-count {
+  font-size: 11px;
+  opacity: 0.72;
+  font-variant-numeric: tabular-nums;
+}
+
+.gameeer-lib button.gameeer-chip.is-active .gameeer-chip-count {
+  opacity: 0.82;
+}
+
+.gameeer-lib button.gameeer-chip:hover {
+  background: var(--ge-tint);
+  color: var(--ge-text);
+}
+
+.gameeer-lib button.gameeer-chip.is-active {
+  border-color: var(--ge-text);
+  background: var(--ge-text);
+  color: var(--ge-bg);
+  font-weight: 600;
+}
+
+.gameeer-lib button.gameeer-text-toggle {
+  height: auto;
+  padding: 3px 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--ge-muted);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.gameeer-lib button.gameeer-text-toggle:hover {
+  color: var(--ge-text);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* Cover wall grid (aligned with Reeeder .qiaomu-reader-lib-grid) */
+.gameeer-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 28px 22px;
+  padding: 12px 24px 44px;
+}
+
+.gameeer-card {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  max-width: 210px;
+  cursor: pointer;
+  outline: none;
+}
+
+.gameeer-card:focus-visible .gameeer-cover {
+  outline: 2px solid var(--ge-accent);
+  outline-offset: 3px;
+}
+
+.gameeer-cover-slot {
+  width: 100%;
+  aspect-ratio: 2 / 3;
+  display: flex;
+  align-items: flex-end;
+}
+
+.gameeer-cover {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 2 / 3;
+  border-radius: 4px;
+  overflow: hidden;
+  background: var(--ge-tint);
+  box-shadow: var(--ge-cover-shadow);
+  transition: transform 140ms ease-out;
+}
+
+.gameeer-card:hover .gameeer-cover {
+  transform: translateY(-2px);
+}
+
+.gameeer-cover-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.gameeer-cover-completed {
+  position: absolute;
+  right: -28px;
+  bottom: 16px;
+  z-index: 2;
+  width: 100px;
+  height: 20px;
+  line-height: 20px;
+  transform: rotate(-45deg);
+  background: #65796e;
+  color: #fff;
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-align: center;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.gameeer-cover.is-placeholder {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  gap: 16px;
+  padding: 18px 16px;
+  box-sizing: border-box;
+  border: 1px solid var(--ge-border);
+  background: var(--ge-surface);
+}
+
+.gameeer-ph-badge {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--ge-muted);
+  text-transform: uppercase;
+}
+
+.gameeer-ph-title {
+  font-family: Georgia, "Songti SC", serif;
+  font-size: 17px;
+  line-height: 1.4;
+  color: var(--ge-text);
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+}
+
+.gameeer-card-info {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.gameeer-card-title {
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.38;
+  color: var(--ge-text);
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+.gameeer-card-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 11.5px;
+  color: var(--ge-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.gameeer-card-hours {
+  white-space: nowrap;
+}
+
+.gameeer-card-badges {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.gameeer-plat-tag,
+.gameeer-status-tag {
+  padding: 0 5px;
+  border-radius: 4px;
+  font-size: 10px;
+  line-height: 16px;
+  background: var(--ge-tint);
+  color: var(--ge-muted);
+  white-space: nowrap;
+}
+
+.gameeer-status-tag.is-playing {
+  color: var(--ge-accent);
+}
+
+.gameeer-status-tag.is-completed {
+  color: var(--text-normal);
+  font-weight: 600;
+}
+
+.gameeer-card-split {
+  font-size: 11px;
+  color: var(--ge-muted);
+  line-height: 1.35;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Empty state */
+.gameeer-empty {
+  max-width: 420px;
+  margin: 56px auto;
+  padding: 0 24px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.gameeer-empty-title {
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.gameeer-empty-desc {
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--ge-muted);
+}
+
+.gameeer-lib button.gameeer-primary-btn {
+  margin-top: 6px;
+  height: 36px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--ge-text);
+  color: var(--ge-bg);
+  font-size: 13px;
+  font-weight: 600;
+  box-shadow: none;
+  cursor: pointer;
+}
+
+/* Detail drawer */
+.gameeer-drawer-backdrop[hidden],
+.gameeer-drawer[hidden] {
+  display: none;
+}
+
+.gameeer-drawer-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgb(0 0 0 / 28%);
+  z-index: 20;
+}
+
+.gameeer-drawer {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: min(440px, 100%);
+  background: var(--ge-bg);
+  border-left: 1px solid var(--ge-border);
+  box-shadow: -8px 0 28px rgb(0 0 0 / 16%);
+  z-index: 21;
+  display: flex;
+  flex-direction: column;
+}
+
+.gameeer-drawer-head {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 20px;
+  border-bottom: 1px solid var(--ge-border);
+}
+
+.gameeer-drawer-head-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ge-muted);
+}
+
+.gameeer-lib button.gameeer-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--ge-muted);
+  box-shadow: none;
+  cursor: pointer;
+}
+
+.gameeer-lib button.gameeer-icon-btn:hover {
+  background: var(--background-modifier-hover);
+  color: var(--ge-text);
+}
+
+.gameeer-drawer-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.gameeer-detail-hero {
+  display: flex;
+  gap: 16px;
+  align-items: flex-start;
+}
+
+.gameeer-detail-cover {
+  flex: 0 0 104px;
+  width: 104px;
+  aspect-ratio: 2 / 3;
+  border-radius: 5px;
+  overflow: hidden;
+  background: var(--ge-tint);
+  box-shadow: var(--ge-cover-shadow);
+}
+
+.gameeer-detail-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.gameeer-detail-title {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.gameeer-detail-sub {
+  font-size: 12.5px;
+  color: var(--ge-muted);
+  line-height: 1.45;
+}
+
+.gameeer-detail-genres {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 2px;
+}
+
+.gameeer-genre-pill {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--ge-tint);
+  color: var(--ge-muted);
+  font-size: 11px;
+}
+
+.gameeer-detail-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(92px, 1fr));
+  gap: 8px;
+}
+
+.gameeer-metric-box {
+  padding: 10px 12px;
+  border: 1px solid var(--ge-border);
+  border-radius: 9px;
+  background: var(--ge-surface);
+}
+
+.gameeer-metric-label {
+  font-size: 11px;
+  color: var(--ge-muted);
+}
+
+.gameeer-metric-val {
+  margin-top: 3px;
+  font-size: 15px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.gameeer-detail-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 14px;
+  border-top: 1px solid var(--ge-border);
+}
+
+.gameeer-section-title {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ge-muted);
+}
+
+.gameeer-plat-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.gameeer-plat-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 13px;
+}
+
+.gameeer-plat-row-left {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+}
+
+.gameeer-plat-row-sub {
+  font-size: 11.5px;
+  color: var(--ge-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.gameeer-plat-row-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.gameeer-plat-row-val {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.gameeer-lib button.gameeer-split-btn {
+  height: 22px;
+  padding: 0 7px;
+  border: 1px solid var(--ge-border);
+  border-radius: 5px;
+  background: transparent;
+  color: var(--ge-muted);
+  font-size: 11px;
+  box-shadow: none;
+  cursor: pointer;
+}
+
+.gameeer-lib button.gameeer-split-btn:hover {
+  background: var(--background-modifier-hover);
+  color: var(--ge-text);
+}
+
+.gameeer-device-line {
+  font-size: 12px;
+  color: var(--ge-muted);
+  margin-top: -2px;
+  font-variant-numeric: tabular-nums;
+}
+
+.gameeer-trophy-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.gameeer-trophy-meta {
+  font-size: 12px;
+  color: var(--ge-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.gameeer-trophy-bar {
+  height: 6px;
+  border-radius: 999px;
+  background: var(--ge-tint);
+  overflow: hidden;
+}
+
+.gameeer-trophy-fill {
+  height: 100%;
+  border-radius: inherit;
+  background: var(--ge-text);
+  opacity: 0.72;
+}
+
+.gameeer-detail-desc {
+  font-size: 13px;
+  line-height: 1.65;
+  color: var(--ge-text);
+}
+
+.gameeer-status-picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.gameeer-lib button.gameeer-status-btn {
+  height: 30px;
+  padding: 0 11px;
+  border: 1px solid var(--ge-border);
+  border-radius: 7px;
+  background: transparent;
+  color: var(--ge-muted);
+  font-size: 12.5px;
+  box-shadow: none;
+  cursor: pointer;
+}
+
+.gameeer-lib button.gameeer-status-btn:hover {
+  background: var(--ge-tint);
+  color: var(--ge-text);
+}
+
+.gameeer-lib button.gameeer-status-btn.is-active {
+  border-color: var(--ge-text);
+  background: var(--ge-text);
+  color: var(--ge-bg);
+  font-weight: 600;
+}
+
+.gameeer-rating-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 4px;
+}
+
+.gameeer-field-label {
+  font-size: 12.5px;
+  color: var(--ge-muted);
+}
+
+.gameeer-stars {
+  display: inline-flex;
+  gap: 2px;
+}
+
+.gameeer-lib button.gameeer-star-btn {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  font-size: 18px;
+  line-height: 1;
+  color: var(--ge-muted);
+  cursor: pointer;
+}
+
+.gameeer-lib button.gameeer-star-btn.is-filled {
+  color: var(--color-orange, #d9822b);
+}
+
+.gameeer-rating-text {
+  font-size: 12px;
+  color: var(--ge-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.gameeer-review-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.gameeer-lib textarea.gameeer-review-input {
+  width: 100%;
+  min-height: 76px;
+  padding: 9px 11px;
+  border: 1px solid var(--ge-border);
+  border-radius: 8px;
+  background: var(--ge-bg);
+  color: var(--ge-text);
+  font-family: inherit;
+  font-size: 13px;
+  line-height: 1.55;
+  resize: vertical;
+  box-sizing: border-box;
+}
+
+.gameeer-save-hint {
+  min-height: 16px;
+  font-size: 11.5px;
+  color: var(--ge-muted);
+}
+
+.gameeer-note-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 2px;
+}
+
+.gameeer-merge-panel[hidden] {
+  display: none;
+}
+
+.gameeer-merge-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 6px;
+  padding: 10px 12px;
+  border: 1px solid var(--ge-border);
+  border-radius: 9px;
+  background: var(--ge-surface);
+}
+
+.gameeer-merge-hint {
+  font-size: 11.5px;
+  color: var(--ge-muted);
+  line-height: 1.45;
+}
+
+.gameeer-lib input.gameeer-merge-input {
+  width: 100%;
+  height: 30px;
+  padding: 0 10px;
+  border: 1px solid var(--ge-border);
+  border-radius: 7px;
+  background: var(--ge-bg);
+  color: var(--ge-text);
+  font-size: 12.5px;
+  box-sizing: border-box;
+}
+
+.gameeer-merge-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 210px;
+  overflow-y: auto;
+}
+
+.gameeer-lib button.gameeer-merge-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  padding: 6px 9px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ge-text);
+  text-align: left;
+  box-shadow: none;
+  cursor: pointer;
+}
+
+.gameeer-lib button.gameeer-merge-item:hover {
+  background: var(--background-modifier-hover);
+  border-color: var(--ge-border);
+}
+
+.gameeer-merge-item-title {
+  font-size: 12.5px;
+  font-weight: 500;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.gameeer-merge-item-meta {
+  font-size: 11.5px;
+  color: var(--ge-muted);
+  white-space: nowrap;
+  flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.gameeer-merge-empty {
+  padding: 8px 4px;
+  font-size: 12px;
+  color: var(--ge-muted);
+  text-align: center;
+}
+
+.gameeer-lib button.gameeer-note-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 13px;
+  border: 1px solid var(--ge-border);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ge-text);
+  font-size: 13px;
+  font-weight: 500;
+  box-shadow: none;
+  cursor: pointer;
+}
+
+.gameeer-lib button.gameeer-note-btn:hover {
+  background: var(--background-modifier-hover);
+}
+
+/* Responsive (narrow panes, iPad split view, iPhone) */
+@container (max-width: 520px) {
+  .gameeer-hdr {
+    padding: 16px 16px 10px;
+  }
+
+  .gameeer-overview {
+    width: calc(100% - 32px);
+    max-width: calc(100% - 32px);
+    margin: 0 16px 14px;
+    padding: 10px 12px;
+    gap: 14px;
+  }
+
+  .gameeer-stat-value {
+    font-size: 18px;
+  }
+
+  .gameeer-toolbar {
+    padding: 0 16px 10px;
+  }
+
+  .gameeer-lib input.gameeer-search-input {
+    width: 148px;
+  }
+
+  .gameeer-grid {
+    padding: 10px 16px 36px;
+    gap: 22px 14px;
+    grid-template-columns: repeat(auto-fill, minmax(126px, 1fr));
+  }
+
+  .gameeer-drawer {
+    width: 100%;
+    border-left: 0;
+  }
+}
+
+@media (pointer: coarse) {
+  .gameeer-lib button.gameeer-action-btn,
+  .gameeer-lib button.gameeer-seg-btn,
+  .gameeer-lib button.gameeer-chip,
+  .gameeer-lib button.gameeer-status-btn,
+  .gameeer-lib button.gameeer-note-btn,
+  .gameeer-lib button.gameeer-icon-btn {
+    min-height: 40px;
+  }
+
+  .gameeer-lib button.gameeer-action-btn.is-icon-only {
+    width: 40px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gameeer-action-btn.is-syncing .gameeer-btn-icon svg {
+    animation: none;
+  }
+
+  .gameeer-cover {
+    transition: none;
+  }
+}
+
+/* Inline copyable pill in settings */
+.gameeer-copy-pill {
+  padding: 1px 6px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 5px;
+  background: var(--background-secondary);
+  color: var(--text-normal);
+  font-size: 0.92em;
+  cursor: pointer;
+}
+
+.gameeer-copy-pill:hover {
+  background: var(--background-modifier-hover);
+  border-color: var(--text-muted);
+}
+
+.gameeer-setting-warn {
+  margin-top: 6px;
+  color: var(--text-warning, #b87300);
+  font-weight: 500;
+}
+
+/* Inline Switch playtime editor inside detail drawer */
+.gameeer-hours-edit {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.gameeer-lib input.gameeer-hours-input {
+  width: 68px;
+  height: 24px;
+  padding: 0 6px;
+  border: 1px solid var(--ge-border);
+  border-radius: 5px;
+  background: var(--ge-bg);
+  color: var(--ge-text);
+  font-size: 12.5px;
+  font-weight: 600;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.gameeer-hours-unit {
+  font-size: 12px;
+  color: var(--ge-muted);
+}
+
+/* Add Game modal */
+.gameeer-add-modal {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.gameeer-modal-title {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.gameeer-modal-search-sec {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--text-normal) 2%, var(--background-primary));
+}
+
+.gameeer-modal-hint {
+  font-size: 12px;
+  color: var(--text-muted);
+  line-height: 1.45;
+}
+
+.gameeer-modal-search-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.gameeer-modal-search-row .gameeer-modal-input {
+  flex: 1;
+  min-width: 0;
+}
+
+.gameeer-add-modal input.gameeer-modal-input {
+  width: 100%;
+  height: 32px;
+  padding: 0 10px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 7px;
+  background: var(--background-primary);
+  color: var(--text-normal);
+  font-size: 13px;
+  box-sizing: border-box;
+}
+
+.gameeer-modal-results[hidden] {
+  display: none;
+}
+
+.gameeer-modal-results {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 220px;
+  overflow-y: auto;
+  padding-top: 4px;
+}
+
+.gameeer-modal-search-state {
+  padding: 8px 4px;
+  font-size: 12px;
+  color: var(--text-muted);
+  text-align: center;
+}
+
+.gameeer-add-modal button.gameeer-modal-result-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 6px 8px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text-normal);
+  text-align: left;
+  box-shadow: none;
+  cursor: pointer;
+}
+
+.gameeer-add-modal button.gameeer-modal-result-item:hover {
+  background: var(--background-modifier-hover);
+  border-color: var(--background-modifier-border);
+}
+
+.gameeer-modal-result-thumb {
+  flex: 0 0 32px;
+  width: 32px;
+  aspect-ratio: 2 / 3;
+  border-radius: 4px;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--text-normal) 6%, transparent);
+}
+
+.gameeer-modal-result-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.gameeer-modal-result-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.gameeer-modal-result-title {
+  font-size: 13px;
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.gameeer-modal-result-meta {
+  font-size: 11.5px;
+  color: var(--text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.gameeer-modal-form {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+}
+
+.gameeer-modal-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.gameeer-modal-label {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+.gameeer-modal-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.gameeer-add-modal button.gameeer-modal-pill {
+  height: 28px;
+  padding: 0 11px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 12.5px;
+  box-shadow: none;
+  cursor: pointer;
+}
+
+.gameeer-add-modal button.gameeer-modal-pill:hover {
+  background: var(--background-modifier-hover);
+  color: var(--text-normal);
+}
+
+.gameeer-add-modal button.gameeer-modal-pill.is-active {
+  border-color: var(--text-normal);
+  background: var(--text-normal);
+  color: var(--background-primary);
+  font-weight: 600;
+}
+
+.gameeer-modal-two-col {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.gameeer-modal-cover-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.gameeer-modal-cover-preview {
+  flex: 0 0 42px;
+  width: 42px;
+  aspect-ratio: 2 / 3;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 4px;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--text-normal) 4%, transparent);
+}
+
+.gameeer-modal-cover-preview img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.gameeer-modal-cover-ph {
+  font-size: 10px;
+  color: var(--text-muted);
+  text-align: center;
+}
+
+.gameeer-modal-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding-top: 6px;
+  border-top: 1px solid var(--background-modifier-border);
+}
+
+.gameeer-add-modal button.gameeer-modal-btn {
+  height: 32px;
+  padding: 0 14px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text-normal);
+  font-size: 13px;
+  font-weight: 500;
+  box-shadow: none;
+  cursor: pointer;
+}
+
+.gameeer-add-modal button.gameeer-modal-btn:hover {
+  background: var(--background-modifier-hover);
+}
+
+.gameeer-add-modal button.gameeer-modal-btn.is-primary {
+  border-color: var(--text-normal);
+  background: var(--text-normal);
+  color: var(--background-primary);
+}
+
+.gameeer-add-modal button.gameeer-modal-btn:disabled {
+  opacity: 0.6;
+  cursor: default;
+}

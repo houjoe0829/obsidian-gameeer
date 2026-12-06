@@ -1,0 +1,36 @@
+{
+  "name": "gameeer",
+  "version": "0.1.0",
+  "description": "Obsidian plugin – Track and browse your Steam, PlayStation, Nintendo Switch, and Xbox game libraries.",
+  "main": "dist/main.js",
+  "scripts": {
+    "dev": "node esbuild.config.mjs",
+    "build": "tsc -noEmit -skipLibCheck && node esbuild.config.mjs production",
+    "lint": "eslint src && node scripts/check-css.cjs",
+    "deploy": "bash deploy.sh"
+  },
+  "keywords": [
+    "obsidian",
+    "plugin",
+    "gaming",
+    "steam",
+    "playstation",
+    "nintendo-switch",
+    "xbox"
+  ],
+  "author": "Joe Hou",
+  "license": "MIT",
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "builtin-modules": "^3.3.0",
+    "esbuild": "^0.21.5",
+    "eslint": "9.39.5",
+    "eslint-plugin-obsidianmd": "0.4.2",
+    "obsidian": "1.13.0",
+    "tslib": "^2.6.2",
+    "typescript": "^5.5.3"
+  },
+  "overrides": {
+    "moment": "2.31.0"
+  }
+}
