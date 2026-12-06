@@ -71,7 +71,7 @@ const en = {
   "detail.sectionPlatforms": "Platforms",
   "detail.split": "Split",
   "detail.splitNotice": "Split \"{{title}}\" into a separate card",
-  "detail.switchHoursUpdated": "Updated Switch playtime to {{hours}}",
+  "detail.platformHoursUpdated": "Updated {{platform}} playtime to {{hours}}",
   "detail.sectionAchievements": "Achievements & trophies",
   "detail.platinum": "Platinum {{count}}",
   "detail.sectionSummary": "Summary",
@@ -326,6 +326,26 @@ const en = {
   "covers.doneWithErrors": "Saved {{downloaded}} covers ({{failed}} failed)",
   "covers.doneSummary": "Saved {{downloaded}} covers locally",
   "covers.downloadingProgress": "Downloading covers ({{completed}}/{{total}})...",
+
+  // Stats dashboard modal
+  "view.openStats": "Open playtime dashboard",
+  "stats.title": "Playtime Dashboard",
+  "stats.subtitle": "Insights across your multi-platform game library",
+  "stats.daysEquivalent": "~{{days}} days non-stop",
+  "stats.libraryTotal": "{{count}} total in library",
+  "stats.completionRate": "{{rate}}% of played",
+  "stats.multiPlatform": "Multi-platform",
+  "stats.multiPlatformSub": "Played on 2+ platforms",
+  "stats.platformSection": "Platform Breakdown",
+  "stats.platformGamesCount": "{{count}} played",
+  "stats.platformAvg": "Avg {{hours}} / game",
+  "stats.platformShare": "{{pct}}% of total",
+  "stats.depthSection": "Playtime Distribution",
+  "stats.topShareBadge": "Top {{n}} = {{pct}}% of total time",
+  "stats.bucketGamesCount": "{{count}} games",
+  "stats.topGamesSection": "Most Played",
+  "stats.topGamesHint": "Select any game to open details",
+  "stats.empty": "Not enough playtime data yet",
 } as const;
 
 export type TranslationKey = keyof typeof en;

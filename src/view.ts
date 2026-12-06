@@ -11,6 +11,7 @@ import {
 import { AddGameModal } from "./add-game-modal";
 import { t } from "./i18n";
 import type GameeerPlugin from "./main";
+import { StatsDashboardModal } from "./stats-modal";
 import { loadDesktopCredentials } from "./storage";
 import {
   GamePlatform,
@@ -113,6 +114,10 @@ function formatSyncTime(iso?: string): string {
   if (hours < 24) return t("view.syncedHoursAgo", { count: hours });
   const days = Math.floor(hours / 24);
   return t("view.syncedDaysAgo", { count: days });
+}
+
+function isManualPlatformEntry(externalId: string): boolean {
+  return externalId.startsWith("manual-") || externalId.startsWith("bgm-");
 }
 
 function sanitizeFileName(name: string): string {
@@ -353,7 +358,18 @@ export class GameeerView extends ItemView {
     ).length;
     const completedCount = games.filter((g) => g.status === "completed").length;
 
-    const overview = this.overviewHostEl.createEl("section", { cls: "gameeer-overview" });
+    const overview = this.overviewHostEl.createEl("button", {
+      cls: "gameeer-overview is-interactive",
+      attr: {
+        type: "button",
+        "aria-label": t("view.openStats"),
+      },
+    });
+    overview.addEventListener("click", () => {
+      new StatsDashboardModal(this.app, this.plugin, playedCount, (gameId) => {
+        this.openDetail(gameId);
+      }).open();
+    });
 
     const totalBlock = overview.createDiv({ cls: "gameeer-stat-block" });
     totalBlock.createDiv({ cls: "gameeer-stat-caption", text: t("view.statTotalPlaytime") });
@@ -372,6 +388,10 @@ export class GameeerView extends ItemView {
       cls: "gameeer-stat-value",
       text: t("view.gamesCount", { count: completedCount }),
     });
+
+    const expandIcon = overview.createSpan({ cls: "gameeer-overview-chevron" });
+    expandIcon.setAttribute("aria-hidden", "true");
+    setIcon(expandIcon, "chevron-right");
   }
 
   private renderToolbar(): void {
@@ -867,8 +887,8 @@ export class GameeerView extends ItemView {
     }
 
     // Platform breakdown
-    const hasSwitchEntry = game.platforms.some((p) => p.platform === "switch");
-    if (game.platforms.length > 1 || hasSwitchEntry) {
+    const hasManualEntry = game.platforms.some((p) => isManualPlatformEntry(p.externalId));
+    if (game.platforms.length > 1 || hasManualEntry) {
       const platSec = body.createDiv({ cls: "gameeer-detail-section" });
       platSec.createDiv({ cls: "gameeer-section-title", text: t("detail.sectionPlatforms") });
       const platList = platSec.createDiv({ cls: "gameeer-plat-list" });
@@ -886,7 +906,7 @@ export class GameeerView extends ItemView {
           });
         }
         const right = row.createDiv({ cls: "gameeer-plat-row-right" });
-        if (entry.platform === "switch") {
+        if (isManualPlatformEntry(entry.externalId)) {
           const editWrap = right.createDiv({ cls: "gameeer-hours-edit" });
           const hoursInput = editWrap.createEl("input", {
             cls: "gameeer-hours-input",
@@ -909,7 +929,12 @@ export class GameeerView extends ItemView {
               parsed
             );
             if (ok) {
-              new Notice(t("detail.switchHoursUpdated", { hours: formatHours(parsed) }));
+              new Notice(
+                t("detail.platformHoursUpdated", {
+                  platform: PLATFORM_LABELS[entry.platform],
+                  hours: formatHours(parsed),
+                })
+              );
             }
           };
 

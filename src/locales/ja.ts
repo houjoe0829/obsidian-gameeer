@@ -73,7 +73,7 @@ const ja: TranslationDictionary = {
   "detail.sectionPlatforms": "プラットフォーム別プレイ時間",
   "detail.split": "分割",
   "detail.splitNotice": "「{{title}}」を独立したカードに分割しました",
-  "detail.switchHoursUpdated": "Switch のプレイ時間を {{hours}} に更新しました",
+  "detail.platformHoursUpdated": "{{platform}} のプレイ時間を {{hours}} に更新しました",
   "detail.sectionAchievements": "実績・トロフィー",
   "detail.platinum": "プラチナ {{count}}",
   "detail.sectionSummary": "概要",
@@ -328,6 +328,26 @@ const ja: TranslationDictionary = {
   "covers.doneWithErrors": "{{downloaded}} 枚のカバー画像を保存しました（{{failed}} 枚失敗）",
   "covers.doneSummary": "{{downloaded}} 枚のカバー画像をローカルに保存しました",
   "covers.downloadingProgress": "カバー画像をダウンロード中（{{completed}}/{{total}}）...",
+
+  // Stats dashboard modal
+  "view.openStats": "プレイ統計ダッシュボードを開く",
+  "stats.title": "プレイ統計ダッシュボード",
+  "stats.subtitle": "マルチプラットフォームのプレイ時間と傾向まとめ",
+  "stats.daysEquivalent": "約 {{days}} 日分",
+  "stats.libraryTotal": "全 {{count}} 本収録",
+  "stats.completionRate": "プレイ済みの {{rate}}%",
+  "stats.multiPlatform": "マルチ機種",
+  "stats.multiPlatformSub": "2機種以上で記録あり",
+  "stats.platformSection": "プラットフォーム別比較",
+  "stats.platformGamesCount": "{{count}} 本プレイ",
+  "stats.platformAvg": "平均 {{hours}} / 本",
+  "stats.platformShare": "全体の {{pct}}%",
+  "stats.depthSection": "プレイ時間の分布",
+  "stats.topShareBadge": "上位 {{n}} 本で全体の {{pct}}%",
+  "stats.bucketGamesCount": "{{count}} 本",
+  "stats.topGamesSection": "プレイ時間ランキング",
+  "stats.topGamesHint": "クリックでゲーム詳細を開く",
+  "stats.empty": "表示できるプレイ時間データがまだありません",
 };
 
 export default ja;

@@ -73,7 +73,7 @@ const zhTW: TranslationDictionary = {
   "detail.sectionPlatforms": "各平台時長",
   "detail.split": "拆分",
   "detail.splitNotice": "已將「{{title}}」拆回獨立卡片",
-  "detail.switchHoursUpdated": "已更新 Switch 遊玩時長為 {{hours}}",
+  "detail.platformHoursUpdated": "已更新 {{platform}} 遊玩時長為 {{hours}}",
   "detail.sectionAchievements": "成就與獎盃",
   "detail.platinum": "白金 {{count}}",
   "detail.sectionSummary": "簡介",
@@ -328,6 +328,26 @@ const zhTW: TranslationDictionary = {
   "covers.doneWithErrors": "已儲存 {{downloaded}} 張封面（{{failed}} 張失敗）",
   "covers.doneSummary": "已儲存 {{downloaded}} 張封面至本機",
   "covers.downloadingProgress": "正在下載封面（{{completed}}/{{total}}）...",
+
+  // Stats dashboard modal
+  "view.openStats": "展開遊戲數據看板",
+  "stats.title": "遊戲數據看板",
+  "stats.subtitle": "跨平台遊戲庫的遊玩時長與習慣總覽",
+  "stats.daysEquivalent": "約 {{days}} 天不眠不休",
+  "stats.libraryTotal": "庫內共收錄 {{count}} 款",
+  "stats.completionRate": "佔已玩 {{rate}}%",
+  "stats.multiPlatform": "跨平台遊戲",
+  "stats.multiPlatformSub": "橫跨 2 個以上平台",
+  "stats.platformSection": "平台分布對比",
+  "stats.platformGamesCount": "已玩 {{count}} 款",
+  "stats.platformAvg": "均時 {{hours}} / 款",
+  "stats.platformShare": "佔總時長 {{pct}}%",
+  "stats.depthSection": "遊玩時長分布",
+  "stats.topShareBadge": "Top {{n}} 佔總時長 {{pct}}%",
+  "stats.bucketGamesCount": "{{count}} 款",
+  "stats.topGamesSection": "耗時排行榜",
+  "stats.topGamesHint": "點擊條目可開啟遊戲詳情",
+  "stats.empty": "尚無足夠的遊戲時長資料",
 };
 
 export default zhTW;

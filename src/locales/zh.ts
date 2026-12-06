@@ -73,7 +73,7 @@ const zh: TranslationDictionary = {
   "detail.sectionPlatforms": "各平台时长",
   "detail.split": "拆分",
   "detail.splitNotice": "已将「{{title}}」拆回独立卡片",
-  "detail.switchHoursUpdated": "已更新 Switch 游玩时长为 {{hours}}",
+  "detail.platformHoursUpdated": "已更新 {{platform}} 游玩时长为 {{hours}}",
   "detail.sectionAchievements": "成就与奖杯",
   "detail.platinum": "白金 {{count}}",
   "detail.sectionSummary": "简介",
@@ -328,6 +328,26 @@ const zh: TranslationDictionary = {
   "covers.doneWithErrors": "已保存 {{downloaded}} 张封面（{{failed}} 张失败）",
   "covers.doneSummary": "已保存 {{downloaded}} 张封面到本地",
   "covers.downloadingProgress": "正在下载封面（{{completed}}/{{total}}）...",
+
+  // Stats dashboard modal
+  "view.openStats": "展开游戏数据看板",
+  "stats.title": "游戏数据看板",
+  "stats.subtitle": "跨平台游戏库的游玩时长与习惯总览",
+  "stats.daysEquivalent": "约 {{days}} 天不眠不休",
+  "stats.libraryTotal": "库内共收录 {{count}} 款",
+  "stats.completionRate": "占已玩 {{rate}}%",
+  "stats.multiPlatform": "跨平台游戏",
+  "stats.multiPlatformSub": "横跨 2 个及以上平台",
+  "stats.platformSection": "平台分布对比",
+  "stats.platformGamesCount": "已玩 {{count}} 款",
+  "stats.platformAvg": "均时 {{hours}} / 款",
+  "stats.platformShare": "占总时长 {{pct}}%",
+  "stats.depthSection": "游玩时长分布",
+  "stats.topShareBadge": "Top {{n}} 占总时长 {{pct}}%",
+  "stats.bucketGamesCount": "{{count}} 款",
+  "stats.topGamesSection": "耗时排行榜",
+  "stats.topGamesHint": "点击条目可打开游戏详情",
+  "stats.empty": "暂无足够的游戏时长数据",
 };
 
 export default zh;
