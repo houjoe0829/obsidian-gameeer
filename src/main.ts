@@ -1,4 +1,5 @@
 import { Notice, Platform, Plugin, TAbstractFile } from "obsidian";
+import { downloadCoverForGame, downloadMissingCovers } from "./cover-cache";
 import { normalizeLanguage, setLanguage, t } from "./i18n";
 import { syncNintendoLibrary } from "./nintendo-sync";
 import { PsnAuthExpiredError, syncPsnLibrary } from "./psn-sync";
@@ -36,6 +37,7 @@ export default class GameeerPlugin extends Plugin {
   storage!: GameeerStorage;
 
   isSyncing = false;
+  isDownloadingCovers = false;
   syncProgressText = "";
   private startupSyncTimer: number | null = null;
   private lastInternalWriteAt = 0;
@@ -211,14 +213,87 @@ export default class GameeerPlugin extends Plugin {
   ): Promise<{ record: GameRecord; mergedIntoExisting: boolean }> {
     const nowIso = new Date().toISOString();
     const res = addManualGame(this.library.games, input, nowIso);
+    let games = res.games;
+    let record = res.record;
+
+    if (
+      Platform.isDesktop &&
+      this.settings.saveCoversLocally &&
+      (record.coverUrl || record.fallbackCoverUrl)
+    ) {
+      const savedPath = await downloadCoverForGame(
+        this.app,
+        record,
+        this.settings.dataFolder
+      );
+      if (savedPath) {
+        record = { ...record, localCoverPath: savedPath };
+        games = games.map((g) => (g.id === record.id ? record : g));
+      }
+    }
+
     this.lastInternalWriteAt = Date.now();
     this.library = await this.storage.saveLibrary({
       ...this.library,
       updatedAt: nowIso,
-      games: res.games,
+      games,
     });
     this.refreshViews();
-    return { record: res.record, mergedIntoExisting: res.mergedIntoExisting };
+    return { record, mergedIntoExisting: res.mergedIntoExisting };
+  }
+
+  async downloadAllCoversNow(options?: {
+    onProgress?: (completed: number, total: number) => void;
+  }): Promise<void> {
+    if (!Platform.isDesktop) {
+      new Notice(t("sync.desktopOnly"));
+      return;
+    }
+    if (this.isSyncing || this.isDownloadingCovers) {
+      new Notice(t("sync.alreadyRunning"));
+      return;
+    }
+
+    this.isDownloadingCovers = true;
+    try {
+      await this.reloadLibraryFromDisk();
+      const res = await downloadMissingCovers(
+        this.app,
+        this.library.games,
+        this.settings.dataFolder,
+        {
+          optimizeExisting: true,
+          onProgress: options?.onProgress,
+        }
+      );
+
+      const updatedCount = res.downloaded + res.optimized;
+      if (updatedCount > 0) {
+        const nowIso = new Date().toISOString();
+        this.lastInternalWriteAt = Date.now();
+        this.library = await this.storage.saveLibrary({
+          ...this.library,
+          updatedAt: nowIso,
+          games: res.games,
+        });
+        this.refreshViews();
+      }
+
+      if (updatedCount === 0 && res.failed === 0) {
+        new Notice(t("covers.allUpToDate"));
+      } else if (res.failed > 0) {
+        new Notice(
+          t("covers.doneWithErrors", {
+            downloaded: updatedCount,
+            failed: res.failed,
+          })
+        );
+      } else {
+        new Notice(t("covers.doneSummary", { downloaded: updatedCount }));
+      }
+    } finally {
+      this.isDownloadingCovers = false;
+    }
   }
 
   async updatePlatformHours(
@@ -446,13 +521,33 @@ export default class GameeerPlugin extends Plugin {
 
       if (incomingAll.length > 0) {
         const merged = mergePlatformGames(this.library.games, incomingAll, nowIso);
+        let finalGames = merged.games;
+
+        if (this.settings.saveCoversLocally) {
+          const coverRes = await downloadMissingCovers(
+            this.app,
+            finalGames,
+            this.settings.dataFolder,
+            {
+              onProgress: (completed, total) => {
+                this.syncProgressText = t("covers.downloadingProgress", {
+                  completed,
+                  total,
+                });
+                this.updateViewSyncIndicators();
+              },
+            }
+          );
+          finalGames = coverRes.games;
+        }
+
         this.lastInternalWriteAt = Date.now();
         this.library = await this.storage.saveLibrary({
           version: 1,
           updatedAt: nowIso,
           lastSyncAt: nowIso,
           lastSyncError: errors.length > 0 ? errors.join("; ") : undefined,
-          games: merged.games,
+          games: finalGames,
         });
 
         if (merged.deltaByGame.length > 0) {

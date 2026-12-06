@@ -335,7 +335,6 @@ export function mergePlatformGames(
         ...prevEntry,
         ...entry,
         trophySummary: entry.trophySummary ?? prevEntry.trophySummary,
-        playtimeByDevice: entry.playtimeByDevice ?? prevEntry.playtimeByDevice,
       };
       const delta = roundHours(entry.playtimeHours - prevHours);
       if (delta > 0) {
@@ -353,10 +352,14 @@ export function mergePlatformGames(
     if (item.displayTitle) {
       target.title = item.displayTitle;
     }
+    const prevCoverUrl = target.coverUrl;
     if (item.coverUrl) {
       target.coverUrl = item.coverUrl;
     } else if (!target.coverUrl && entry.coverUrl) {
       target.coverUrl = entry.coverUrl;
+    }
+    if (target.coverUrl !== prevCoverUrl) {
+      target.localCoverPath = undefined;
     }
     if (item.fallbackCoverUrl) {
       target.fallbackCoverUrl = item.fallbackCoverUrl;
@@ -564,6 +567,7 @@ export function mergeTwoGames(
     ...primary,
     coverUrl: primary.coverUrl || secondary.coverUrl,
     fallbackCoverUrl: primary.fallbackCoverUrl || secondary.fallbackCoverUrl,
+    localCoverPath: primary.localCoverPath || secondary.localCoverPath,
     releaseYear: primary.releaseYear ?? secondary.releaseYear,
     genres: primary.genres.length > 0 ? [...primary.genres] : [...secondary.genres],
     summary: primary.summary ?? secondary.summary,

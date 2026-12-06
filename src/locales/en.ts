@@ -21,6 +21,7 @@ const en = {
   // View header & actions
   "view.add": "Add",
   "view.sync": "Sync",
+  "view.openSettings": "Settings",
   "view.syncing": "Syncing...",
   "view.syncFailed": "Sync failed: {{error}}",
   "view.neverSynced": "Not synced yet",
@@ -60,12 +61,14 @@ const en = {
 
   // Detail drawer
   "detail.title": "Game details",
+  "detail.close": "Close details",
+  "detail.rateStars": "Rate {{count}} out of 5",
   "detail.releaseYear": "{{year}}",
   "detail.metricPlaytime": "Playtime",
   "detail.metricRecent": "Last 2 weeks",
   "detail.metricLastPlayed": "Last played",
   "detail.metricMetacritic": "Metacritic",
-  "detail.sectionPlatforms": "Platforms & devices",
+  "detail.sectionPlatforms": "Platforms",
   "detail.split": "Split",
   "detail.splitNotice": "Split \"{{title}}\" into a separate card",
   "detail.switchHoursUpdated": "Updated Switch playtime to {{hours}}",
@@ -136,6 +139,12 @@ const en = {
   "settings.dataFolderDesc": "Vault folder for library.json and activity-log.json, synced across devices with Obsidian Sync.",
   "settings.notesFolderName": "Game notes folder",
   "settings.notesFolderDesc": "Vault folder where Markdown game notes are created on demand.",
+  "settings.saveCoversName": "Save cover images locally",
+  "settings.saveCoversDesc": "Download and compress cover images as lightweight WebP files into the covers subfolder of your data folder on desktop sync or manual add for offline viewing and vault sync. Turning this off keeps existing files.",
+  "settings.downloadCoversName": "Download and optimize local covers",
+  "settings.downloadCoversDesc": "Download missing covers and compress oversized local cover files into lightweight WebP.",
+  "settings.downloadCoversBtn": "Download now",
+  "settings.downloadingCoversBtn": "Downloading...",
   "settings.headingDesktop": "Desktop platform sync",
   "settings.mobileNotice": "Platform syncing runs on desktop only. Mobile devices stay up to date via Obsidian Sync without storing platform credentials.",
   "settings.steamIdName": "Steam 64-bit ID",
@@ -154,6 +163,8 @@ const en = {
   "settings.copiedLocalhost": "Copied localhost",
   "settings.steamDetailsName": "Fetch Steam game details and achievements",
   "settings.steamDetailsDesc": "Gradually enrich descriptions, release years, genres, and achievement progress by most recently played (up to 25 games per sync).",
+  "settings.steamSyncBtn": "Sync Steam",
+  "settings.platformTabListLabel": "Game platforms",
   "settings.psnDescStep1": "Step 1: Sign in at ",
   "settings.psnDescLink1": "PlayStation.com",
   "settings.psnDescStep2": "; Step 2: Open ",
@@ -208,6 +219,22 @@ const en = {
   "settings.syncAllName": "Sync all platforms now",
   "settings.syncAllDesc": "Sync all platforms configured on this computer (Steam, PlayStation, Switch, Xbox).",
   "settings.syncAllBtn": "Sync now",
+
+  // About & contact
+  "settings.aboutHeading": "About",
+  "settings.aboutIntro": "Gameeer is an Obsidian plugin for tracking and browsing your Steam, PlayStation, Nintendo Switch, and Xbox game libraries in one place. Sync playtime and achievements on desktop, write ratings and Markdown notes, and view everything on mobile via Obsidian Sync.",
+  "settings.aboutVersion": "v{{version}}",
+  "settings.aboutGithub": "GitHub",
+  "settings.aboutX": "X · @houjoe1",
+  "settings.aboutRepository": "Repository",
+  "settings.aboutAuthorX": "Author on X",
+  "settings.contactTitle": "Contact us",
+  "settings.contactDescription": "Have a question or suggestion? Feel free to email us.",
+  "settings.contactCopy": "Copy email address",
+  "settings.contactOpen": "Open email app",
+  "settings.contactCopied": "Email address copied",
+  "settings.contactCopyFailed": "Could not copy the email address. Please select and copy it manually.",
+  "settings.contactOpenFailed": "Could not open your email app. Please copy the address and compose an email manually.",
 
   // Sync notices & progress
   "sync.desktopOnly": "Platform syncing runs on desktop only",
@@ -293,6 +320,12 @@ const en = {
   "xbox.progressAuth": "Verifying Xbox Live token...",
   "xbox.progressTitles": "Fetching Xbox library...",
   "xbox.progressStats": "Fetching playtime for {{count}} Xbox games...",
+
+  // Local covers
+  "covers.allUpToDate": "All covers are already saved locally",
+  "covers.doneWithErrors": "Saved {{downloaded}} covers ({{failed}} failed)",
+  "covers.doneSummary": "Saved {{downloaded}} covers locally",
+  "covers.downloadingProgress": "Downloading covers ({{completed}}/{{total}})...",
 } as const;
 
 export type TranslationKey = keyof typeof en;

@@ -37,7 +37,6 @@ export interface PlatformEntry {
   fallbackCoverUrl?: string;
   playtimeHours: number;
   playtime2WeeksHours: number;
-  playtimeByDevice?: Record<string, number>;
   firstPlayedAt?: string;
   lastPlayedAt?: string;
   playCount?: number;
@@ -51,6 +50,7 @@ export interface GameRecord {
   title: string;
   coverUrl: string;
   fallbackCoverUrl?: string;
+  localCoverPath?: string;
   releaseYear?: number;
   genres: string[];
   summary?: GameSummary;
@@ -134,6 +134,7 @@ export interface GameeerSettings {
   minPlaytimeMinutes: number;
   autoSyncIntervalHours: number;
   fetchSteamDetails: boolean;
+  saveCoversLocally: boolean;
 }
 
 export const DEFAULT_SETTINGS: GameeerSettings = {
@@ -144,6 +145,7 @@ export const DEFAULT_SETTINGS: GameeerSettings = {
   minPlaytimeMinutes: 0,
   autoSyncIntervalHours: 12,
   fetchSteamDetails: true,
+  saveCoversLocally: false,
 };
 
 export const PLATFORM_LABELS: Record<GamePlatform, string> = {

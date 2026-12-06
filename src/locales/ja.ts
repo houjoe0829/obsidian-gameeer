@@ -23,6 +23,7 @@ const ja: TranslationDictionary = {
   // View header & actions
   "view.add": "追加",
   "view.sync": "同期",
+  "view.openSettings": "設定を開く",
   "view.syncing": "同期中...",
   "view.syncFailed": "同期失敗：{{error}}",
   "view.neverSynced": "未同期",
@@ -62,12 +63,14 @@ const ja: TranslationDictionary = {
 
   // Detail drawer
   "detail.title": "ゲーム詳細",
+  "detail.close": "詳細を閉じる",
+  "detail.rateStars": "5 段階中 {{count}} を評価",
   "detail.releaseYear": "{{year}}年",
   "detail.metricPlaytime": "総プレイ時間",
   "detail.metricRecent": "直近 2 週間",
   "detail.metricLastPlayed": "最終プレイ",
   "detail.metricMetacritic": "Metacritic",
-  "detail.sectionPlatforms": "プラットフォーム・端末別プレイ時間",
+  "detail.sectionPlatforms": "プラットフォーム別プレイ時間",
   "detail.split": "分割",
   "detail.splitNotice": "「{{title}}」を独立したカードに分割しました",
   "detail.switchHoursUpdated": "Switch のプレイ時間を {{hours}} に更新しました",
@@ -138,6 +141,12 @@ const ja: TranslationDictionary = {
   "settings.dataFolderDesc": "library.json と activity-log.json の保存先フォルダ（Obsidian Sync で端末間同期）。",
   "settings.notesFolderName": "ゲームノートフォルダ",
   "settings.notesFolderDesc": "ゲームノートを作成する Markdown ファイルの保存先フォルダ。",
+  "settings.saveCoversName": "カバー画像をローカルに保存",
+  "settings.saveCoversDesc": "有効にすると、デスクトップでの同期や手動追加時にカバー画像を軽量な WebP に圧縮してデータフォルダ内の covers に保存し、オフライン表示や同期に対応します。無効にしても既存ファイルは削除されません。",
+  "settings.downloadCoversName": "ローカルカバーの取得と圧縮",
+  "settings.downloadCoversDesc": "未保存のカバー画像を取得し、既存の大容量カバーも軽量な WebP 形式へ圧縮します。",
+  "settings.downloadCoversBtn": "今すぐダウンロード",
+  "settings.downloadingCoversBtn": "ダウンロード中...",
   "settings.headingDesktop": "デスクトップ連携・同期",
   "settings.mobileNotice": "プラットフォーム同期はデスクトップ版のみで実行されます。モバイル版は Obsidian Sync 経由で同期されたデータを閲覧します。",
   "settings.steamIdName": "Steam 64-bit ID",
@@ -156,6 +165,8 @@ const ja: TranslationDictionary = {
   "settings.copiedLocalhost": "localhost をコピーしました",
   "settings.steamDetailsName": "Steam の詳細情報と実績を取得",
   "settings.steamDetailsDesc": "最近遊んだ順に概要・発売年・ジャンル・実績進捗を補完します（1 回あたり最大 25 本）。",
+  "settings.steamSyncBtn": "Steam を同期",
+  "settings.platformTabListLabel": "ゲームプラットフォーム",
   "settings.psnDescStep1": "手順 1：ブラウザで ",
   "settings.psnDescLink1": "PlayStation 公式サイト",
   "settings.psnDescStep2": " にサインイン；手順 2：",
@@ -210,6 +221,22 @@ const ja: TranslationDictionary = {
   "settings.syncAllName": "すべてのプラットフォームを今すぐ同期",
   "settings.syncAllDesc": "この PC で設定済みのプラットフォーム（Steam・PlayStation・Switch・Xbox）を順次同期します。",
   "settings.syncAllBtn": "今すぐ同期",
+
+  // About & contact
+  "settings.aboutHeading": "このプラグインについて",
+  "settings.aboutIntro": "Gameeer は、Steam・PlayStation・Nintendo Switch・Xbox のゲームライブラリを Obsidian 内でまとめて管理・閲覧できるプラグインです。デスクトップ版でプレイ時間や実績を同期し、評価や Markdown ノートを記録して Obsidian Sync でモバイルでも振り返れます。",
+  "settings.aboutVersion": "v{{version}}",
+  "settings.aboutGithub": "GitHub",
+  "settings.aboutX": "X · @houjoe1",
+  "settings.aboutRepository": "リポジトリ",
+  "settings.aboutAuthorX": "作者の X",
+  "settings.contactTitle": "お問い合わせ",
+  "settings.contactDescription": "ご質問やご提案がありましたら、メールでお気軽にお問い合わせください。",
+  "settings.contactCopy": "メールアドレスをコピー",
+  "settings.contactOpen": "メールアプリを開く",
+  "settings.contactCopied": "メールアドレスをコピーしました",
+  "settings.contactCopyFailed": "コピーできませんでした。メールアドレスを選択して手動でコピーしてください。",
+  "settings.contactOpenFailed": "メールアプリを開けませんでした。アドレスをコピーして手動でメールを作成してください。",
 
   // Sync notices & progress
   "sync.desktopOnly": "プラットフォーム同期はデスクトップ版のみで実行できます",
@@ -295,6 +322,12 @@ const ja: TranslationDictionary = {
   "xbox.progressAuth": "Xbox Live トークンを確認中...",
   "xbox.progressTitles": "Xbox ライブラリを取得中...",
   "xbox.progressStats": "{{count}} 本の Xbox ゲームのプレイ時間を取得中...",
+
+  // Local covers
+  "covers.allUpToDate": "すべてのカバー画像はすでにローカルに保存されています",
+  "covers.doneWithErrors": "{{downloaded}} 枚のカバー画像を保存しました（{{failed}} 枚失敗）",
+  "covers.doneSummary": "{{downloaded}} 枚のカバー画像をローカルに保存しました",
+  "covers.downloadingProgress": "カバー画像をダウンロード中（{{completed}}/{{total}}）...",
 };
 
 export default ja;

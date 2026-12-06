@@ -9,10 +9,6 @@ interface SteamOwnedGameRaw {
   playtime_forever?: number;
   playtime_2weeks?: number;
   rtime_last_played?: number;
-  playtime_windows_forever?: number;
-  playtime_mac_forever?: number;
-  playtime_linux_forever?: number;
-  playtime_deck_forever?: number;
 }
 
 interface SteamOwnedGamesResponse {
@@ -259,16 +255,6 @@ export async function syncSteamLibrary(
         ? new Date(raw.rtime_last_played * 1000).toISOString()
         : undefined;
 
-    const deviceMap: Record<string, number> = {};
-    const winH = roundHours((raw.playtime_windows_forever ?? 0) / 60);
-    const macH = roundHours((raw.playtime_mac_forever ?? 0) / 60);
-    const linuxH = roundHours((raw.playtime_linux_forever ?? 0) / 60);
-    const deckH = roundHours((raw.playtime_deck_forever ?? 0) / 60);
-    if (winH > 0) deviceMap["Windows"] = winH;
-    if (macH > 0) deviceMap["Mac"] = macH;
-    if (linuxH > 0) deviceMap["Linux"] = linuxH;
-    if (deckH > 0) deviceMap["Steam Deck"] = deckH;
-
     const title = raw.name?.trim() || `Steam App ${appid}`;
     const coverUrl = buildSteamCoverUrl(appid);
     const fallbackCoverUrl = buildSteamHeaderUrl(appid);
@@ -282,7 +268,6 @@ export async function syncSteamLibrary(
         fallbackCoverUrl,
         playtimeHours,
         playtime2WeeksHours,
-        playtimeByDevice: Object.keys(deviceMap).length > 0 ? deviceMap : undefined,
         lastPlayedAt,
         syncedAt: nowIso,
       },

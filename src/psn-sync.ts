@@ -108,17 +108,6 @@ export function parseIsoDurationToHours(duration: string | undefined): number {
   return roundHours(totalHours);
 }
 
-function deviceLabelForCategory(category: string | undefined): string {
-  switch (category) {
-    case "ps5_native_game":
-      return "PS5";
-    case "ps4_game":
-      return "PS4";
-    default:
-      return "PlayStation";
-  }
-}
-
 function pickBestCover(raw: RawPlayedTitle): { coverUrl: string; fallbackCoverUrl?: string } {
   const byType: Record<string, string> = {};
   const allImages = [
@@ -510,7 +499,6 @@ export async function syncPsnLibrary(
     const titleId = raw.titleId as string;
     const title = cleanPsnTitle(raw.name as string);
     const hours = parseIsoDurationToHours(raw.playDuration);
-    const deviceLabel = deviceLabelForCategory(raw.category);
     const { coverUrl, fallbackCoverUrl } = pickBestCover(raw);
 
     const commId = trophyLookup.titleToCommId.get(titleId);
@@ -533,7 +521,6 @@ export async function syncPsnLibrary(
         fallbackCoverUrl,
         playtimeHours: hours,
         playtime2WeeksHours: 0,
-        playtimeByDevice: hours > 0 ? { [deviceLabel]: hours } : undefined,
         firstPlayedAt: raw.firstPlayedDateTime,
         lastPlayedAt: raw.lastPlayedDateTime,
         playCount: typeof raw.playCount === "number" ? raw.playCount : undefined,

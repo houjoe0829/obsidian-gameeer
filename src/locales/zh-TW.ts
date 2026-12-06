@@ -23,6 +23,7 @@ const zhTW: TranslationDictionary = {
   // View header & actions
   "view.add": "新增",
   "view.sync": "同步",
+  "view.openSettings": "開啟設定",
   "view.syncing": "正在同步...",
   "view.syncFailed": "同步失敗：{{error}}",
   "view.neverSynced": "尚未同步",
@@ -62,12 +63,14 @@ const zhTW: TranslationDictionary = {
 
   // Detail drawer
   "detail.title": "遊戲詳情",
+  "detail.close": "關閉詳情",
+  "detail.rateStars": "評 {{count}} 星（滿分 5 星）",
   "detail.releaseYear": "{{year}} 年",
   "detail.metricPlaytime": "累計時長",
   "detail.metricRecent": "近兩週",
   "detail.metricLastPlayed": "最後遊玩",
   "detail.metricMetacritic": "媒體評分",
-  "detail.sectionPlatforms": "各平台與裝置時長",
+  "detail.sectionPlatforms": "各平台時長",
   "detail.split": "拆分",
   "detail.splitNotice": "已將「{{title}}」拆回獨立卡片",
   "detail.switchHoursUpdated": "已更新 Switch 遊玩時長為 {{hours}}",
@@ -138,6 +141,12 @@ const zhTW: TranslationDictionary = {
   "settings.dataFolderDesc": "存放 library.json 與 activity-log.json 的目錄，隨 Obsidian Sync 跨裝置同步。",
   "settings.notesFolderName": "遊戲長評筆記目錄",
   "settings.notesFolderDesc": "點擊「撰寫遊戲筆記」時按需建立 Markdown 筆記的存放位置。",
+  "settings.saveCoversName": "將封面圖儲存至本機",
+  "settings.saveCoversDesc": "開啟後，桌面端同步或新增遊戲時會將封面圖壓縮為 WebP 儲存到資料目錄的 covers 子目錄，離線也能顯示並隨筆記庫同步。關閉時保留已有檔案。",
+  "settings.downloadCoversName": "下載並壓縮本機封面",
+  "settings.downloadCoversDesc": "補齊目前遊戲庫尚未儲存至本機的封面，並將已有的大圖壓縮為輕量 WebP 格式。",
+  "settings.downloadCoversBtn": "立即下載",
+  "settings.downloadingCoversBtn": "下載中...",
   "settings.headingDesktop": "桌面端平台同步",
   "settings.mobileNotice": "外部遊戲平台的資料拉取僅在桌面端執行，手機與平板端透過 Obsidian Sync 自動同步資料，無需設定平台憑證。",
   "settings.steamIdName": "Steam 64 位元 ID",
@@ -156,6 +165,8 @@ const zhTW: TranslationDictionary = {
   "settings.copiedLocalhost": "已複製 localhost",
   "settings.steamDetailsName": "補全 Steam 資料與成就彙總",
   "settings.steamDetailsDesc": "同步時按最近遊玩順序逐步補全簡介、發行年份、類型與成就完成度（每次最多 25 款，避免觸發限流）。",
+  "settings.steamSyncBtn": "同步 Steam",
+  "settings.platformTabListLabel": "遊戲平台",
   "settings.psnDescStep1": "第 1 步：在瀏覽器開啟並登入 ",
   "settings.psnDescLink1": "PlayStation 官網",
   "settings.psnDescStep2": "；第 2 步：開啟 ",
@@ -210,6 +221,22 @@ const zhTW: TranslationDictionary = {
   "settings.syncAllName": "立即同步全部平台",
   "settings.syncAllDesc": "依序同步目前電腦已設定憑證的所有平台（Steam、PlayStation、Switch、Xbox）。",
   "settings.syncAllBtn": "立即同步",
+
+  // About & contact
+  "settings.aboutHeading": "關於",
+  "settings.aboutIntro": "Gameeer 是一款 Obsidian 全平台遊戲記錄外掛，支援在桌面端同步 Steam、PlayStation、Nintendo Switch 與 Xbox 遊戲庫、遊玩時長與成就獎盃，記錄個人評分、短評與長評筆記，並透過 Obsidian Sync 在手機和平板上隨時瀏覽。",
+  "settings.aboutVersion": "v{{version}}",
+  "settings.aboutGithub": "GitHub",
+  "settings.aboutX": "X · @houjoe1",
+  "settings.aboutRepository": "程式碼倉庫",
+  "settings.aboutAuthorX": "作者的 X",
+  "settings.contactTitle": "聯絡我們",
+  "settings.contactDescription": "如有問題或建議，歡迎透過電子郵件聯絡我們。",
+  "settings.contactCopy": "複製電子郵件地址",
+  "settings.contactOpen": "開啟郵件用戶端",
+  "settings.contactCopied": "電子郵件地址已複製",
+  "settings.contactCopyFailed": "複製失敗，請手動選取並複製電子郵件地址。",
+  "settings.contactOpenFailed": "無法開啟郵件用戶端，請複製電子郵件地址後手動寄信。",
 
   // Sync notices & progress
   "sync.desktopOnly": "外部平台同步僅在桌面端執行",
@@ -295,6 +322,12 @@ const zhTW: TranslationDictionary = {
   "xbox.progressAuth": "正在驗證 Xbox Live 權杖...",
   "xbox.progressTitles": "正在拉取 Xbox 遊戲庫...",
   "xbox.progressStats": "正在拉取 {{count}} 款 Xbox 遊戲的遊玩時長...",
+
+  // Local covers
+  "covers.allUpToDate": "所有封面均已儲存至本機",
+  "covers.doneWithErrors": "已儲存 {{downloaded}} 張封面（{{failed}} 張失敗）",
+  "covers.doneSummary": "已儲存 {{downloaded}} 張封面至本機",
+  "covers.downloadingProgress": "正在下載封面（{{completed}}/{{total}}）...",
 };
 
 export default zhTW;

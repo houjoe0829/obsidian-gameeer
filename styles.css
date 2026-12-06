@@ -274,6 +274,7 @@
   color: var(--ge-muted);
   font-size: 13px;
   font-weight: 500;
+  white-space: nowrap;
   cursor: pointer;
 }
 
@@ -864,13 +865,6 @@
   color: var(--ge-text);
 }
 
-.gameeer-device-line {
-  font-size: 12px;
-  color: var(--ge-muted);
-  margin-top: -2px;
-  font-variant-numeric: tabular-nums;
-}
-
 .gameeer-trophy-head {
   display: flex;
   align-items: center;
@@ -1200,6 +1194,69 @@
   font-weight: 500;
 }
 
+/* Platform segmented tabs inside desktop sync settings */
+.gameeer-settings-plat-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 4px 0 14px;
+}
+
+button.gameeer-settings-plat-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 34px;
+  padding: 0 14px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 999px;
+  background: var(--background-primary);
+  color: var(--text-muted);
+  font-size: 13px;
+  font-weight: 500;
+  box-shadow: none;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+button.gameeer-settings-plat-tab:hover {
+  background: var(--background-modifier-hover);
+  color: var(--text-normal);
+}
+
+button.gameeer-settings-plat-tab.is-active {
+  border-color: var(--interactive-accent);
+  background: color-mix(in srgb, var(--interactive-accent) 12%, var(--background-primary));
+  color: var(--text-normal);
+  font-weight: 600;
+}
+
+.gameeer-settings-plat-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex: 0 0 auto;
+}
+
+.gameeer-settings-plat-dot.is-connected {
+  background: var(--color-green, #22c55e);
+}
+
+.gameeer-settings-plat-dot.is-warning {
+  background: var(--color-orange, #f59e0b);
+}
+
+.gameeer-settings-plat-dot.is-idle {
+  background: var(--text-faint);
+  opacity: 0.55;
+}
+
+.gameeer-settings-plat-panel {
+  margin-bottom: 14px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--background-modifier-border);
+}
+
 /* Inline Switch playtime editor inside detail drawer */
 .gameeer-hours-edit {
   display: inline-flex;
@@ -1477,4 +1534,131 @@
 .gameeer-add-modal button.gameeer-modal-btn:disabled {
   opacity: 0.6;
   cursor: default;
+}
+
+/* Settings About & Contact (aligned with Spark Memo) */
+.gameeer-settings-about {
+  max-width: 640px;
+  margin: 8px auto 0;
+  padding: 12px 8px;
+  text-align: center;
+}
+
+.gameeer-settings-about-title {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-size: 24px;
+  font-weight: 700;
+  color: var(--text-normal);
+  line-height: 1.15;
+}
+
+.gameeer-settings-about-product-icon {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+}
+
+.gameeer-settings-about-product-icon .svg-icon {
+  width: 24px;
+  height: 24px;
+}
+
+.gameeer-settings-about-version {
+  margin-top: 4px;
+  font-size: 14px;
+  color: var(--text-muted);
+}
+
+.gameeer-settings-about-description {
+  color: var(--text-normal);
+  overflow-wrap: anywhere;
+}
+
+.gameeer-settings-about-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.gameeer-settings-about-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  box-sizing: border-box;
+  border-radius: 8px;
+  border: 1px solid var(--background-modifier-border);
+  background: var(--background-primary);
+  color: var(--text-normal);
+  font-size: 15px;
+  font-weight: 500;
+  text-decoration: none;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+  transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, transform 0.12s ease;
+}
+
+.gameeer-settings-about-btn:hover {
+  background: var(--background-modifier-hover);
+  color: var(--text-normal);
+}
+
+.gameeer-settings-about-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.gameeer-settings-about-icon .svg-icon {
+  width: 18px;
+  height: 18px;
+  stroke: none;
+}
+
+.gameeer-settings-about-email {
+  box-shadow: none;
+}
+
+.gameeer-settings-about-email .svg-icon {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+}
+
+.gameeer-email-contact-modal {
+  width: 360px;
+  max-width: calc(100vw - 32px);
+}
+
+.gameeer-email-contact-description {
+  margin: 0 0 12px;
+  color: var(--text-muted);
+}
+
+.gameeer-email-contact-address {
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+.gameeer-email-contact-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+/* Suppress Obsidian aria-label hover hints only on Gameeer-owned surfaces */
+.gameeer-no-tooltip,
+.gameeer-no-tooltip [aria-label] {
+  --no-tooltip: true;
 }

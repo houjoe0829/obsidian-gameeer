@@ -133,6 +133,7 @@ export class GameeerView extends ItemView {
   private syncBtnEl: HTMLButtonElement | null = null;
   private addBtnLabelEl: HTMLElement | null = null;
   private syncBtnLabelEl: HTMLElement | null = null;
+  private settingsBtnEl: HTMLButtonElement | null = null;
   private bannerHostEl!: HTMLElement;
   private overviewHostEl!: HTMLElement;
   private filterHostEl!: HTMLElement;
@@ -162,7 +163,7 @@ export class GameeerView extends ItemView {
     this.contentEl.empty();
     this.contentEl.addClass("gameeer-view-content");
 
-    this.rootEl = this.contentEl.createDiv({ cls: "gameeer-lib" });
+    this.rootEl = this.contentEl.createDiv({ cls: "gameeer-lib gameeer-no-tooltip" });
     this.buildShell();
 
     this.registerDomEvent(this.containerEl.ownerDocument, "keydown", (evt: KeyboardEvent) => {
@@ -187,6 +188,8 @@ export class GameeerView extends ItemView {
     if (!this.rootEl) return;
     if (this.addBtnLabelEl) this.addBtnLabelEl.textContent = t("view.add");
     if (this.syncBtnLabelEl) this.syncBtnLabelEl.textContent = t("view.sync");
+    if (this.settingsBtnEl) this.settingsBtnEl.setAttribute("aria-label", t("view.openSettings"));
+    if (this.drawerEl) this.drawerEl.setAttribute("aria-label", t("detail.title"));
     this.renderAll();
   }
 
@@ -251,13 +254,13 @@ export class GameeerView extends ItemView {
       });
     }
 
-    const settingsBtn = actions.createEl("button", {
+    this.settingsBtnEl = actions.createEl("button", {
       cls: "gameeer-action-btn is-icon-only",
-      attr: { type: "button" },
+      attr: { type: "button", "aria-label": t("view.openSettings") },
     });
-    const settingsIcon = settingsBtn.createSpan({ cls: "gameeer-btn-icon" });
+    const settingsIcon = this.settingsBtnEl.createSpan({ cls: "gameeer-btn-icon" });
     setIcon(settingsIcon, "settings");
-    settingsBtn.addEventListener("click", () => {
+    this.settingsBtnEl.addEventListener("click", () => {
       this.openPluginSettings();
     });
 
@@ -275,7 +278,7 @@ export class GameeerView extends ItemView {
 
     this.drawerEl = this.rootEl.createDiv({
       cls: "gameeer-drawer",
-      attr: { role: "dialog", "aria-modal": "true" },
+      attr: { role: "dialog", "aria-modal": "true", "aria-label": t("detail.title") },
     });
     this.drawerEl.hidden = true;
   }
@@ -753,26 +756,37 @@ export class GameeerView extends ItemView {
       container.prepend(badge, title);
     };
 
-    if (!game.coverUrl && !game.fallbackCoverUrl) {
+    const sources: string[] = [];
+    if (this.plugin.settings.saveCoversLocally && game.localCoverPath) {
+      sources.push(this.app.vault.adapter.getResourcePath(game.localCoverPath));
+    }
+    if (game.coverUrl) {
+      sources.push(game.coverUrl);
+    }
+    if (game.fallbackCoverUrl && game.fallbackCoverUrl !== game.coverUrl) {
+      sources.push(game.fallbackCoverUrl);
+    }
+
+    if (sources.length === 0) {
       showPlaceholder();
       return;
     }
 
+    let sourceIndex = 0;
     const img = container.createEl("img", {
       cls: "gameeer-cover-img",
       attr: {
-        src: game.coverUrl || game.fallbackCoverUrl || "",
+        src: sources[0],
         alt: game.title,
         loading: "lazy",
         decoding: "async",
       },
     });
 
-    let triedFallback = !game.coverUrl;
     img.addEventListener("error", () => {
-      if (!triedFallback && game.fallbackCoverUrl && img.src !== game.fallbackCoverUrl) {
-        triedFallback = true;
-        img.src = game.fallbackCoverUrl;
+      sourceIndex += 1;
+      if (sourceIndex < sources.length) {
+        img.src = sources[sourceIndex];
         return;
       }
       showPlaceholder();
@@ -803,7 +817,7 @@ export class GameeerView extends ItemView {
     head.createSpan({ cls: "gameeer-drawer-head-label", text: t("detail.title") });
     const closeBtn = head.createEl("button", {
       cls: "gameeer-icon-btn",
-      attr: { type: "button" },
+      attr: { type: "button", "aria-label": t("detail.close") },
     });
     setIcon(closeBtn, "x");
     closeBtn.addEventListener("click", () => this.closeDetail());
@@ -853,11 +867,8 @@ export class GameeerView extends ItemView {
     }
 
     // Platform breakdown
-    const hasDeviceData = game.platforms.some(
-      (p) => p.playtimeByDevice && Object.keys(p.playtimeByDevice).length > 0
-    );
     const hasSwitchEntry = game.platforms.some((p) => p.platform === "switch");
-    if (game.platforms.length > 1 || hasDeviceData || hasSwitchEntry) {
+    if (game.platforms.length > 1 || hasSwitchEntry) {
       const platSec = body.createDiv({ cls: "gameeer-detail-section" });
       platSec.createDiv({ cls: "gameeer-section-title", text: t("detail.sectionPlatforms") });
       const platList = platSec.createDiv({ cls: "gameeer-plat-list" });
@@ -936,15 +947,6 @@ export class GameeerView extends ItemView {
             })();
           });
         }
-        if (entry.playtimeByDevice) {
-          const devices = Object.entries(entry.playtimeByDevice)
-            .filter(([, h]) => h > 0)
-            .map(([dev, h]) => `${dev} ${formatHours(h)}`)
-            .join(" · ");
-          if (devices) {
-            platList.createDiv({ cls: "gameeer-device-line", text: devices });
-          }
-        }
       }
     }
 
@@ -1003,7 +1005,11 @@ export class GameeerView extends ItemView {
       const starBtn = starsWrap.createEl("button", {
         cls: `gameeer-star-btn${i <= game.rating ? " is-filled" : ""}`,
         text: i <= game.rating ? "★" : "☆",
-        attr: { type: "button" },
+        attr: {
+          type: "button",
+          "aria-label": t("detail.rateStars", { count: i }),
+          "aria-pressed": String(i <= game.rating),
+        },
       });
       starBtn.addEventListener("click", () => {
         void (async () => {
