@@ -40,11 +40,12 @@ export function isLocale(value: unknown): value is Locale {
 export function resolveHostLocale(raw: unknown): Locale {
   if (typeof raw !== "string") return "en";
   const code = raw.replace(/_/g, "-").toLowerCase();
-  const aliases = SUPPORTED_LOCALES.flatMap((locale) =>
-    LANGUAGE_PROFILES[locale].hostAliases.map((alias) => ({
-      locale,
-      alias: alias.toLowerCase(),
-    }))
-  ).sort((a, b) => b.alias.length - a.alias.length);
+  const aliases: Array<{ locale: Locale; alias: string }> = [];
+  for (const locale of SUPPORTED_LOCALES) {
+    for (const alias of LANGUAGE_PROFILES[locale].hostAliases) {
+      aliases.push({ locale, alias: alias.toLowerCase() });
+    }
+  }
+  aliases.sort((a, b) => b.alias.length - a.alias.length);
   return aliases.find(({ alias }) => code === alias || code.startsWith(`${alias}-`))?.locale ?? "en";
 }

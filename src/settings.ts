@@ -28,6 +28,9 @@ import {
   saveDesktopCredentials,
 } from "./storage";
 import type { DesktopCredentials, GamePlatform } from "./types";
+
+const DEFAULT_DATA_FOLDER = "Gameeer/Data";
+const STEAM_CALLBACK_HOST = "localhost";
 import {
   buildXboxAuthUrl,
   exchangeXboxAuthCode,
@@ -152,10 +155,10 @@ export class GameeerSettingTab extends PluginSettingTab {
       .setDesc(t("settings.dataFolderDesc"))
       .addText((text) =>
         text
-          .setPlaceholder("Gameeer/Data")
+          .setPlaceholder(DEFAULT_DATA_FOLDER)
           .setValue(this.plugin.settings.dataFolder)
           .onChange(async (value) => {
-            this.plugin.settings.dataFolder = value.trim() || "Gameeer/Data";
+            this.plugin.settings.dataFolder = value.trim() || DEFAULT_DATA_FOLDER;
             await this.plugin.saveSettings();
           })
       );
@@ -364,14 +367,14 @@ export class GameeerSettingTab extends PluginSettingTab {
     apiKeyDesc.append(t("settings.steamKeyDescMid1"));
     const copyPill = apiKeyDesc.createEl("code", {
       cls: "gameeer-copy-pill",
-      text: "localhost",
+      text: STEAM_CALLBACK_HOST,
       attr: {
         role: "button",
         tabindex: "0",
       },
     });
     const copyLocalhost = () => {
-      void navigator.clipboard.writeText("localhost").then(() => {
+      void navigator.clipboard.writeText(STEAM_CALLBACK_HOST).then(() => {
         new Notice(t("settings.copiedLocalhost"));
       });
     };
