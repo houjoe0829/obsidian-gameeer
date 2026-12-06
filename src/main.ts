@@ -5,6 +5,7 @@ import { syncNintendoLibrary } from "./nintendo-sync";
 import { PsnAuthExpiredError, syncPsnLibrary } from "./psn-sync";
 import { GameeerSettingTab } from "./settings";
 import { syncSteamLibrary } from "./steam-sync";
+import { SyncModal } from "./sync-modal";
 import { XboxAuthExpiredError, syncXboxLibrary } from "./xbox-sync";
 import {
   GameeerStorage,
@@ -23,12 +24,50 @@ import {
 import {
   ActivityLogData,
   DEFAULT_SETTINGS,
+  DesktopCredentials,
   GamePlatform,
   GameRecord,
   GameeerSettings,
   LibraryData,
 } from "./types";
 import { GameeerView, VIEW_TYPE_GAMEEER } from "./view";
+
+export type PlatformSyncRunState =
+  | "idle"
+  | "queued"
+  | "syncing"
+  | "done"
+  | "error"
+  | "skipped";
+
+export interface PlatformSyncStatus {
+  state: PlatformSyncRunState;
+  message: string;
+  fetchedCount?: number;
+  updatedAt?: string;
+}
+
+export interface SyncRuntimeState {
+  isSyncing: boolean;
+  stage: "idle" | "platforms" | "covers";
+  progressText: string;
+  activePlatforms: GamePlatform[];
+  completedCount: number;
+  totalCount: number;
+  platforms: Record<GamePlatform, PlatformSyncStatus>;
+  lastRunAdded?: number;
+  lastRunUpdated?: number;
+  lastRunFinishedAt?: string;
+}
+
+function createInitialPlatformStatuses(): Record<GamePlatform, PlatformSyncStatus> {
+  return {
+    steam: { state: "idle", message: "" },
+    psn: { state: "idle", message: "" },
+    switch: { state: "idle", message: "" },
+    xbox: { state: "idle", message: "" },
+  };
+}
 
 export default class GameeerPlugin extends Plugin {
   settings: GameeerSettings = { ...DEFAULT_SETTINGS };
@@ -39,6 +78,17 @@ export default class GameeerPlugin extends Plugin {
   isSyncing = false;
   isDownloadingCovers = false;
   syncProgressText = "";
+  syncState: SyncRuntimeState = {
+    isSyncing: false,
+    stage: "idle",
+    progressText: "",
+    activePlatforms: [],
+    completedCount: 0,
+    totalCount: 0,
+    platforms: createInitialPlatformStatuses(),
+  };
+  private settingTab: GameeerSettingTab | null = null;
+  private syncListeners = new Set<() => void>();
   private startupSyncTimer: number | null = null;
   private lastInternalWriteAt = 0;
 
@@ -65,12 +115,13 @@ export default class GameeerPlugin extends Plugin {
         id: "sync-platforms",
         name: t("command.syncPlatforms"),
         callback: () => {
-          void this.syncNow({ manual: true });
+          this.openSyncModal({ autoStartIfReady: true });
         },
       });
     }
 
-    this.addSettingTab(new GameeerSettingTab(this.app, this));
+    this.settingTab = new GameeerSettingTab(this.app, this);
+    this.addSettingTab(this.settingTab);
 
     // Reload view automatically when library.json or activity-log.json is updated via Obsidian Sync
     this.registerEvent(
@@ -149,6 +200,58 @@ export default class GameeerPlugin extends Plugin {
         view.updateSyncIndicator();
       }
     }
+  }
+
+  onSyncStateChange(listener: () => void): () => void {
+    this.syncListeners.add(listener);
+    return () => {
+      this.syncListeners.delete(listener);
+    };
+  }
+
+  private emitSyncState(): void {
+    this.updateViewSyncIndicators();
+    for (const listener of this.syncListeners) {
+      try {
+        listener();
+      } catch {
+        // Ignore listener errors so sync loop never breaks
+      }
+    }
+  }
+
+  hasReadySyncPlatforms(creds: DesktopCredentials = loadDesktopCredentials()): boolean {
+    const hasSteam = Boolean(creds.steamId.trim() && creds.steamApiKey.trim());
+    const hasPsn =
+      !creds.psnNeedsReauth &&
+      Boolean(creds.psnNpsso.trim() || creds.psnTokens?.refreshToken);
+    const hasSwitch = Boolean(creds.nintendoTokens?.sessionToken);
+    const hasXbox = !creds.xboxNeedsReauth && Boolean(creds.xboxTokens?.refreshToken);
+    return hasSteam || hasPsn || hasSwitch || hasXbox;
+  }
+
+  openSettings(platform?: GamePlatform): void {
+    if (platform && this.settingTab) {
+      this.settingTab.setActivePlatformTab(platform);
+    }
+    const settingApi = (
+      this.app as unknown as {
+        setting?: { open(): void; openTabById(id: string): void };
+      }
+    ).setting;
+    settingApi?.open();
+    settingApi?.openTabById(this.manifest.id);
+  }
+
+  openSyncModal(options?: { autoStartIfReady?: boolean }): void {
+    if (!Platform.isDesktop) {
+      new Notice(t("sync.desktopOnly"));
+      return;
+    }
+    if (options?.autoStartIfReady && !this.isSyncing && this.hasReadySyncPlatforms()) {
+      void this.syncNow({ manual: true });
+    }
+    new SyncModal(this.app, this).open();
   }
 
   async updateUserGameFields(
@@ -378,15 +481,22 @@ export default class GameeerPlugin extends Plugin {
     }
 
     const creds = loadDesktopCredentials();
-    const hasSteam = Boolean(creds.steamId && creds.steamApiKey);
-    const hasPsn = Boolean(creds.psnNpsso || creds.psnTokens?.refreshToken);
+    const hasSteam = Boolean(creds.steamId.trim() && creds.steamApiKey.trim());
+    const hasPsn = Boolean(creds.psnNpsso.trim() || creds.psnTokens?.refreshToken);
     const hasSwitch = Boolean(creds.nintendoTokens?.sessionToken);
     const hasXbox = Boolean(creds.xboxTokens?.refreshToken);
 
+    const psnExpiredSkip = !options.platform && hasPsn && Boolean(creds.psnNeedsReauth);
+    const xboxExpiredSkip = !options.platform && hasXbox && Boolean(creds.xboxNeedsReauth);
+
     const runSteam = options.platform ? options.platform === "steam" : hasSteam;
-    const runPsn = options.platform ? options.platform === "psn" : hasPsn;
+    const runPsn = options.platform
+      ? options.platform === "psn"
+      : hasPsn && !psnExpiredSkip;
     const runSwitch = options.platform ? options.platform === "switch" : hasSwitch;
-    const runXbox = options.platform ? options.platform === "xbox" : hasXbox;
+    const runXbox = options.platform
+      ? options.platform === "xbox"
+      : hasXbox && !xboxExpiredSkip;
 
     if (runSteam && !hasSteam) {
       if (options.manual) {
@@ -419,9 +529,57 @@ export default class GameeerPlugin extends Plugin {
       return;
     }
 
+    const activePlatforms: GamePlatform[] = [];
+    if (runSteam) activePlatforms.push("steam");
+    if (runPsn) activePlatforms.push("psn");
+    if (runSwitch) activePlatforms.push("switch");
+    if (runXbox) activePlatforms.push("xbox");
+
+    const nextPlatformStatuses: Record<GamePlatform, PlatformSyncStatus> = options.platform
+      ? { ...this.syncState.platforms }
+      : createInitialPlatformStatuses();
+
+    for (const p of activePlatforms) {
+      nextPlatformStatuses[p] = {
+        state: "queued",
+        message: t("syncModal.statusQueued"),
+      };
+    }
+    if (psnExpiredSkip) {
+      nextPlatformStatuses.psn = {
+        state: "skipped",
+        message: t("syncModal.skippedReauth"),
+      };
+    }
+    if (xboxExpiredSkip) {
+      nextPlatformStatuses.xbox = {
+        state: "skipped",
+        message: t("syncModal.skippedReauth"),
+      };
+    }
+
     this.isSyncing = true;
     this.syncProgressText = t("sync.preparing");
-    this.updateViewSyncIndicators();
+    this.syncState = {
+      isSyncing: true,
+      stage: "platforms",
+      progressText: this.syncProgressText,
+      activePlatforms,
+      completedCount: 0,
+      totalCount: activePlatforms.length,
+      platforms: nextPlatformStatuses,
+    };
+    this.emitSyncState();
+
+    const setPlatformProgress = (platform: GamePlatform, message: string) => {
+      this.syncProgressText = message;
+      this.syncState.progressText = message;
+      this.syncState.platforms[platform] = {
+        state: "syncing",
+        message,
+      };
+      this.emitSyncState();
+    };
 
     try {
       await this.reloadLibraryFromDisk();
@@ -430,13 +588,11 @@ export default class GameeerPlugin extends Plugin {
       const errors: string[] = [];
 
       if (runSteam) {
+        setPlatformProgress("steam", t("sync.preparing"));
         try {
           const steamResult = await syncSteamLibrary(creds, this.library.games, {
             fetchDetails: this.settings.fetchSteamDetails,
-            onProgress: (p) => {
-              this.syncProgressText = p.message;
-              this.updateViewSyncIndicators();
-            },
+            onProgress: (p) => setPlatformProgress("steam", p.message),
           });
           incomingAll.push(...steamResult.incoming);
           const detailTip =
@@ -446,19 +602,31 @@ export default class GameeerPlugin extends Plugin {
           summaries.push(
             t("sync.summarySteam", { count: steamResult.totalFetched, details: detailTip })
           );
+          this.syncState.platforms.steam = {
+            state: "done",
+            fetchedCount: steamResult.totalFetched,
+            message: t("syncModal.platformDone", { count: steamResult.totalFetched }),
+            updatedAt: new Date().toISOString(),
+          };
         } catch (err) {
           const msg = err instanceof Error ? err.message : String(err);
           errors.push(`Steam: ${msg}`);
+          this.syncState.platforms.steam = {
+            state: "error",
+            message: msg,
+            updatedAt: new Date().toISOString(),
+          };
+        } finally {
+          this.syncState.completedCount += 1;
+          this.emitSyncState();
         }
       }
 
       if (runPsn) {
+        setPlatformProgress("psn", t("sync.preparing"));
         try {
           const psnResult = await syncPsnLibrary(loadDesktopCredentials(), {
-            onProgress: (p) => {
-              this.syncProgressText = p.message;
-              this.updateViewSyncIndicators();
-            },
+            onProgress: (p) => setPlatformProgress("psn", p.message),
           });
           incomingAll.push(...psnResult.incoming);
           const trophyTip =
@@ -468,6 +636,12 @@ export default class GameeerPlugin extends Plugin {
           summaries.push(
             t("sync.summaryPsn", { count: psnResult.totalFetched, trophies: trophyTip })
           );
+          this.syncState.platforms.psn = {
+            state: "done",
+            fetchedCount: psnResult.totalFetched,
+            message: t("syncModal.platformDone", { count: psnResult.totalFetched }),
+            updatedAt: new Date().toISOString(),
+          };
         } catch (err) {
           const msg =
             err instanceof PsnAuthExpiredError
@@ -476,35 +650,59 @@ export default class GameeerPlugin extends Plugin {
                 ? err.message
                 : String(err);
           errors.push(`PlayStation: ${msg}`);
+          this.syncState.platforms.psn = {
+            state: "error",
+            message: msg,
+            updatedAt: new Date().toISOString(),
+          };
+        } finally {
+          this.syncState.completedCount += 1;
+          this.emitSyncState();
         }
       }
 
       if (runSwitch && creds.nintendoTokens) {
+        setPlatformProgress("switch", t("sync.preparing"));
         try {
           const nsResult = await syncNintendoLibrary(creds.nintendoTokens, {
-            onProgress: (p) => {
-              this.syncProgressText = p.message;
-              this.updateViewSyncIndicators();
-            },
+            onProgress: (p) => setPlatformProgress("switch", p.message),
           });
           incomingAll.push(...nsResult.incoming);
           summaries.push(t("sync.summarySwitch", { count: nsResult.totalFetched }));
+          this.syncState.platforms.switch = {
+            state: "done",
+            fetchedCount: nsResult.totalFetched,
+            message: t("syncModal.platformDone", { count: nsResult.totalFetched }),
+            updatedAt: new Date().toISOString(),
+          };
         } catch (err) {
           const msg = err instanceof Error ? err.message : String(err);
           errors.push(`Switch: ${msg}`);
+          this.syncState.platforms.switch = {
+            state: "error",
+            message: msg,
+            updatedAt: new Date().toISOString(),
+          };
+        } finally {
+          this.syncState.completedCount += 1;
+          this.emitSyncState();
         }
       }
 
       if (runXbox) {
+        setPlatformProgress("xbox", t("sync.preparing"));
         try {
           const xboxResult = await syncXboxLibrary(loadDesktopCredentials(), {
-            onProgress: (p) => {
-              this.syncProgressText = p.message;
-              this.updateViewSyncIndicators();
-            },
+            onProgress: (p) => setPlatformProgress("xbox", p.message),
           });
           incomingAll.push(...xboxResult.incoming);
           summaries.push(t("sync.summaryXbox", { count: xboxResult.totalFetched }));
+          this.syncState.platforms.xbox = {
+            state: "done",
+            fetchedCount: xboxResult.totalFetched,
+            message: t("syncModal.platformDone", { count: xboxResult.totalFetched }),
+            updatedAt: new Date().toISOString(),
+          };
         } catch (err) {
           const msg =
             err instanceof XboxAuthExpiredError
@@ -513,6 +711,14 @@ export default class GameeerPlugin extends Plugin {
                 ? err.message
                 : String(err);
           errors.push(`Xbox: ${msg}`);
+          this.syncState.platforms.xbox = {
+            state: "error",
+            message: msg,
+            updatedAt: new Date().toISOString(),
+          };
+        } finally {
+          this.syncState.completedCount += 1;
+          this.emitSyncState();
         }
       }
 
@@ -524,6 +730,7 @@ export default class GameeerPlugin extends Plugin {
         let finalGames = merged.games;
 
         if (this.settings.saveCoversLocally) {
+          this.syncState.stage = "covers";
           const coverRes = await downloadMissingCovers(
             this.app,
             finalGames,
@@ -534,7 +741,8 @@ export default class GameeerPlugin extends Plugin {
                   completed,
                   total,
                 });
-                this.updateViewSyncIndicators();
+                this.syncState.progressText = this.syncProgressText;
+                this.emitSyncState();
               },
             }
           );
@@ -549,6 +757,10 @@ export default class GameeerPlugin extends Plugin {
           lastSyncError: errors.length > 0 ? errors.join("; ") : undefined,
           games: finalGames,
         });
+
+        this.syncState.lastRunAdded = merged.addedCount;
+        this.syncState.lastRunUpdated = merged.updatedCount;
+        this.syncState.lastRunFinishedAt = nowIso;
 
         if (merged.deltaByGame.length > 0) {
           const log = await this.storage.loadActivityLog();
@@ -576,6 +788,7 @@ export default class GameeerPlugin extends Plugin {
           updatedAt: nowIso,
           lastSyncError: errors.join("; "),
         });
+        this.syncState.lastRunFinishedAt = nowIso;
         if (options.manual) {
           new Notice(t("sync.failedNotice", { error: errors.join("; ") }));
         }
@@ -587,6 +800,7 @@ export default class GameeerPlugin extends Plugin {
           lastSyncAt: nowIso,
           lastSyncError: undefined,
         });
+        this.syncState.lastRunFinishedAt = nowIso;
         if (options.manual) {
           new Notice(t("sync.doneNoChanges"));
         }
@@ -600,13 +814,18 @@ export default class GameeerPlugin extends Plugin {
         updatedAt: nowIso,
         lastSyncError: message,
       });
+      this.syncState.lastRunFinishedAt = nowIso;
       if (options.manual) {
         new Notice(t("sync.failedNotice", { error: message }));
       }
     } finally {
       this.isSyncing = false;
       this.syncProgressText = "";
+      this.syncState.isSyncing = false;
+      this.syncState.stage = "idle";
+      this.syncState.progressText = "";
       this.refreshViews();
+      this.emitSyncState();
     }
   }
 }

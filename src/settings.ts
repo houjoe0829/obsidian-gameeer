@@ -81,6 +81,10 @@ export class GameeerSettingTab extends PluginSettingTab {
     }
   }
 
+  setActivePlatformTab(platform: GamePlatform): void {
+    this.activePlatformTab = platform;
+  }
+
   display(): void {
     const { containerEl } = this;
     containerEl.empty();

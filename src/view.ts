@@ -266,7 +266,6 @@ export class GameeerView extends ItemView {
     const progress = this.plugin.syncProgressText;
     const lib = this.plugin.library;
 
-    this.syncBtnEl.disabled = isSyncing;
     this.syncBtnEl.classList.toggle("is-syncing", isSyncing);
 
     if (isSyncing) {
@@ -292,7 +291,13 @@ export class GameeerView extends ItemView {
     const actions = hdr.createDiv({ cls: "gameeer-hdr-actions" });
 
     if (Platform.isDesktop) {
-      this.syncStatusEl = actions.createSpan({ cls: "gameeer-sync-hint" });
+      this.syncStatusEl = actions.createEl("button", {
+        cls: "gameeer-sync-hint is-clickable",
+        attr: { type: "button" },
+      });
+      this.syncStatusEl.addEventListener("click", () => {
+        this.plugin.openSyncModal({ autoStartIfReady: false });
+      });
     }
 
     const addBtn = actions.createEl("button", {
@@ -317,7 +322,7 @@ export class GameeerView extends ItemView {
       setIcon(iconSpan, "refresh-cw");
       this.syncBtnLabelEl = this.syncBtnEl.createSpan({ text: t("view.sync") });
       this.syncBtnEl.addEventListener("click", () => {
-        void this.plugin.syncNow({ manual: true });
+        this.plugin.openSyncModal({ autoStartIfReady: true });
       });
     }
 
@@ -385,13 +390,17 @@ export class GameeerView extends ItemView {
       }),
     });
 
+    const expiredPlatforms: GamePlatform[] = [];
+    if (creds.psnNeedsReauth) expiredPlatforms.push("psn");
+    if (creds.xboxNeedsReauth) expiredPlatforms.push("xbox");
+
     const actionBtn = banner.createEl("button", {
       cls: "gameeer-reauth-btn",
       text: t("view.reauthAction"),
       attr: { type: "button" },
     });
     actionBtn.addEventListener("click", () => {
-      this.openPluginSettings();
+      this.openPluginSettings(expiredPlatforms.length === 1 ? expiredPlatforms[0] : undefined);
     });
   }
 
@@ -712,9 +721,9 @@ export class GameeerView extends ItemView {
         });
         btn.addEventListener("click", () => {
           if (hasCreds) {
-            void this.plugin.syncNow({ manual: true });
+            this.plugin.openSyncModal({ autoStartIfReady: true });
           } else {
-            this.openPluginSettings();
+            this.plugin.openSyncModal({ autoStartIfReady: false });
           }
         });
       } else {
@@ -1412,13 +1421,7 @@ export class GameeerView extends ItemView {
     });
   }
 
-  private openPluginSettings(): void {
-    const settingApi = (
-      this.app as unknown as {
-        setting?: { open(): void; openTabById(id: string): void };
-      }
-    ).setting;
-    settingApi?.open();
-    settingApi?.openTabById(this.plugin.manifest.id);
+  private openPluginSettings(platform?: GamePlatform): void {
+    this.plugin.openSettings(platform);
   }
 }
