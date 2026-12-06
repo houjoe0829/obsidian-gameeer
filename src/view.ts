@@ -5,7 +5,6 @@ import {
   Platform,
   TFile,
   WorkspaceLeaf,
-  normalizePath,
   setIcon,
 } from "obsidian";
 import { AddGameModal } from "./add-game-modal";
@@ -120,8 +119,71 @@ function isManualPlatformEntry(externalId: string): boolean {
   return externalId.startsWith("manual-") || externalId.startsWith("bgm-");
 }
 
-function sanitizeFileName(name: string): string {
-  return name.replace(/[\\/:*?"<>|]/g, " ").replace(/\s+/g, " ").trim() || "Untitled Game";
+interface ReviewMentionTrigger {
+  trigger: "@" | "[[";
+  start: number;
+  query: string;
+}
+
+interface ReviewWikiLink {
+  linkTarget: string;
+  filePart: string;
+  displayLabel: string;
+}
+
+function findReviewMentionTrigger(value: string, cursorPos: number): ReviewMentionTrigger | null {
+  const before = value.slice(0, cursorPos);
+  let bracketMatch: ReviewMentionTrigger | null = null;
+  const bracketIdx = before.lastIndexOf("[[");
+  if (bracketIdx >= 0) {
+    const query = before.slice(bracketIdx + 2);
+    if (!/[\r\n\]]/.test(query) && query.length <= 60) {
+      bracketMatch = { trigger: "[[", start: bracketIdx, query };
+    }
+  }
+
+  let atMatch: ReviewMentionTrigger | null = null;
+  const atIdx = before.lastIndexOf("@");
+  if (atIdx >= 0) {
+    const prevChar = atIdx > 0 ? before[atIdx - 1] : "";
+    const validBoundary = atIdx === 0 || /[\s([{（【，。！？；：、]/.test(prevChar);
+    const query = before.slice(atIdx + 1);
+    if (validBoundary && !/[\r\n[\]]/.test(query) && query.length <= 60) {
+      atMatch = { trigger: "@", start: atIdx, query };
+    }
+  }
+
+  if (bracketMatch && atMatch) {
+    return bracketMatch.start > atMatch.start ? bracketMatch : atMatch;
+  }
+  return bracketMatch || atMatch;
+}
+
+function extractReviewWikiLinks(text: string): ReviewWikiLink[] {
+  const seen = new Set<string>();
+  const results: ReviewWikiLink[] = [];
+  const regex = /\[\[([^\]\r\n]+)\]\]/g;
+  let match: RegExpExecArray | null;
+  while ((match = regex.exec(text)) !== null) {
+    const inner = match[1].trim();
+    if (!inner) continue;
+    const pipeIdx = inner.indexOf("|");
+    const rawTarget = (pipeIdx >= 0 ? inner.slice(0, pipeIdx) : inner).trim();
+    const alias = pipeIdx >= 0 ? inner.slice(pipeIdx + 1).trim() : "";
+    if (!rawTarget) continue;
+    const key = rawTarget.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+
+    const filePart = rawTarget.split("#")[0].trim();
+    const fallbackLabel = rawTarget.split("/").pop() || rawTarget;
+    results.push({
+      linkTarget: rawTarget,
+      filePart,
+      displayLabel: alias || fallbackLabel,
+    });
+  }
+  return results;
 }
 
 export class GameeerView extends ItemView {
@@ -1049,41 +1111,226 @@ export class GameeerView extends ItemView {
       text: game.rating > 0 ? `${game.rating} / 5` : t("detail.unrated"),
     });
 
-    // 3. Short review
+    // 3. Short review with @ / [[ note mention autocomplete and linked note chips
     const reviewWrap = personalSec.createDiv({ cls: "gameeer-review-wrap" });
     reviewWrap.createDiv({ cls: "gameeer-field-label", text: t("detail.shortReviewLabel") });
-    const textarea = reviewWrap.createEl("textarea", {
+    const reviewBox = reviewWrap.createDiv({ cls: "gameeer-review-box" });
+    const textarea = reviewBox.createEl("textarea", {
       cls: "gameeer-review-input",
       attr: { rows: "3", placeholder: t("detail.shortReviewPlaceholder") },
     });
     textarea.value = game.shortReview || "";
 
+    const suggestEl = reviewBox.createDiv({ cls: "gameeer-review-suggest" });
+    suggestEl.hidden = true;
+
+    const linksRow = reviewWrap.createDiv({ cls: "gameeer-review-links" });
+    linksRow.hidden = true;
+
     const saveHint = reviewWrap.createDiv({ cls: "gameeer-save-hint" });
-    textarea.addEventListener("blur", () => {
-      void (async () => {
-        const trimmed = textarea.value.trim();
-        if (trimmed === (game.shortReview || "")) return;
-        await this.plugin.updateUserGameFields(game.id, { shortReview: trimmed });
-        saveHint.textContent = t("detail.saved");
-        window.setTimeout(() => {
-          if (saveHint.isConnected) saveHint.textContent = "";
-        }, 1500);
-      })();
+    let lastSavedReview = (game.shortReview || "").trim();
+    let activeTrigger: ReviewMentionTrigger | null = null;
+    let suggestMatches: TFile[] = [];
+    let suggestActiveIdx = 0;
+
+    const saveReview = async () => {
+      const trimmed = textarea.value.trim();
+      if (trimmed === lastSavedReview) return;
+      lastSavedReview = trimmed;
+      await this.plugin.updateUserGameFields(game.id, { shortReview: trimmed });
+      saveHint.textContent = t("detail.saved");
+      window.setTimeout(() => {
+        if (saveHint.isConnected) saveHint.textContent = "";
+      }, 1500);
+    };
+
+    const renderLinkedNotes = () => {
+      linksRow.empty();
+      const links = extractReviewWikiLinks(textarea.value);
+      const resolvedPaths = new Set<string>();
+
+      const items: Array<{ label: string; linkTarget: string; missing: boolean; titleAttr: string }> = [];
+      for (const link of links) {
+        const dest = link.filePart
+          ? this.app.metadataCache.getFirstLinkpathDest(link.filePart, "")
+          : null;
+        if (dest) resolvedPaths.add(dest.path);
+        items.push({
+          label: link.displayLabel,
+          linkTarget: link.linkTarget,
+          missing: !dest,
+          titleAttr: dest ? dest.path : link.linkTarget,
+        });
+      }
+
+      // Backward compatibility: surface legacy game.notePath if file still exists and is not already linked
+      if (game.notePath && !resolvedPaths.has(game.notePath)) {
+        const legacyFile = this.app.vault.getAbstractFileByPath(game.notePath);
+        if (legacyFile instanceof TFile) {
+          items.push({
+            label: legacyFile.basename,
+            linkTarget: legacyFile.path,
+            missing: false,
+            titleAttr: legacyFile.path,
+          });
+        }
+      }
+
+      if (items.length === 0) {
+        linksRow.hidden = true;
+        return;
+      }
+
+      linksRow.hidden = false;
+      for (const item of items) {
+        const chip = linksRow.createEl("button", {
+          cls: `gameeer-review-link-chip${item.missing ? " is-missing" : ""}`,
+          attr: { type: "button", title: item.titleAttr },
+        });
+        const iconSpan = chip.createSpan({ cls: "gameeer-btn-icon" });
+        setIcon(iconSpan, "file-text");
+        chip.createSpan({ cls: "gameeer-review-link-label", text: item.label });
+        chip.addEventListener("click", () => {
+          void this.app.workspace.openLinkText(item.linkTarget, "", false);
+        });
+      }
+    };
+
+    const closeSuggest = () => {
+      activeTrigger = null;
+      suggestMatches = [];
+      suggestActiveIdx = 0;
+      suggestEl.hidden = true;
+      suggestEl.empty();
+    };
+
+    const searchMarkdownNotes = (query: string): TFile[] => {
+      const files = this.app.vault.getMarkdownFiles();
+      const q = query.trim().toLowerCase();
+      if (!q) {
+        return [...files].sort((a, b) => b.stat.mtime - a.stat.mtime).slice(0, 8);
+      }
+
+      const scored: Array<{ file: TFile; score: number }> = [];
+      for (const file of files) {
+        const base = file.basename.toLowerCase();
+        const full = file.path.toLowerCase();
+        let score = 0;
+        if (base === q) score = 4;
+        else if (base.startsWith(q)) score = 3;
+        else if (base.includes(q)) score = 2;
+        else if (full.includes(q)) score = 1;
+        if (score > 0) scored.push({ file, score });
+      }
+
+      scored.sort((a, b) => b.score - a.score || b.file.stat.mtime - a.file.stat.mtime);
+      return scored.slice(0, 8).map((entry) => entry.file);
+    };
+
+    const applySuggestFile = (file: TFile) => {
+      if (!activeTrigger) return;
+      const cursorPos = textarea.selectionStart ?? textarea.value.length;
+      const before = textarea.value.slice(0, activeTrigger.start);
+      let after = textarea.value.slice(cursorPos);
+      if (activeTrigger.trigger === "[[" && after.startsWith("]]")) {
+        after = after.slice(2);
+      }
+      const linktext = this.app.metadataCache.fileToLinktext(file, "");
+      const inserted = `[[${linktext}]]`;
+      textarea.value = `${before}${inserted}${after}`;
+      const nextCursor = before.length + inserted.length;
+      textarea.setSelectionRange(nextCursor, nextCursor);
+      textarea.focus();
+      closeSuggest();
+      renderLinkedNotes();
+      void saveReview();
+    };
+
+    const renderSuggestList = () => {
+      suggestEl.empty();
+      if (suggestMatches.length === 0) {
+        suggestEl.createDiv({
+          cls: "gameeer-review-suggest-empty",
+          text: t("detail.noteSuggestEmpty"),
+        });
+        suggestEl.hidden = false;
+        return;
+      }
+
+      suggestMatches.forEach((file, idx) => {
+        const itemBtn = suggestEl.createEl("button", {
+          cls: `gameeer-review-suggest-item${idx === suggestActiveIdx ? " is-active" : ""}`,
+          attr: { type: "button" },
+        });
+        itemBtn.createSpan({ cls: "gameeer-review-suggest-title", text: file.basename });
+        const folderPath = file.parent && file.parent.path ? file.parent.path : "";
+        if (folderPath) {
+          itemBtn.createSpan({ cls: "gameeer-review-suggest-path", text: folderPath });
+        }
+        itemBtn.addEventListener("mousedown", (e) => {
+          e.preventDefault();
+          applySuggestFile(file);
+        });
+      });
+      suggestEl.hidden = false;
+    };
+
+    const updateSuggest = () => {
+      const cursorPos = textarea.selectionStart ?? textarea.value.length;
+      const trigger = findReviewMentionTrigger(textarea.value, cursorPos);
+      if (!trigger) {
+        closeSuggest();
+        return;
+      }
+      activeTrigger = trigger;
+      suggestMatches = searchMarkdownNotes(trigger.query);
+      suggestActiveIdx = 0;
+      renderSuggestList();
+    };
+
+    textarea.addEventListener("input", () => {
+      renderLinkedNotes();
+      updateSuggest();
     });
 
-    // 4. On-demand long-form note button + manual merge toggle
+    textarea.addEventListener("click", () => {
+      updateSuggest();
+    });
+
+    textarea.addEventListener("keydown", (e) => {
+      if (suggestEl.hidden) return;
+      if (e.key === "ArrowDown") {
+        if (suggestMatches.length > 0) {
+          e.preventDefault();
+          suggestActiveIdx = (suggestActiveIdx + 1) % suggestMatches.length;
+          renderSuggestList();
+        }
+      } else if (e.key === "ArrowUp") {
+        if (suggestMatches.length > 0) {
+          e.preventDefault();
+          suggestActiveIdx = (suggestActiveIdx - 1 + suggestMatches.length) % suggestMatches.length;
+          renderSuggestList();
+        }
+      } else if (e.key === "Enter" || e.key === "Tab") {
+        if (suggestMatches.length > 0) {
+          e.preventDefault();
+          applySuggestFile(suggestMatches[suggestActiveIdx]);
+        }
+      } else if (e.key === "Escape") {
+        e.preventDefault();
+        closeSuggest();
+      }
+    });
+
+    textarea.addEventListener("blur", () => {
+      closeSuggest();
+      void saveReview();
+    });
+
+    renderLinkedNotes();
+
+    // 4. Manual merge toggle
     const noteRow = personalSec.createDiv({ cls: "gameeer-note-row" });
-    const hasNote = Boolean(game.notePath);
-    const noteBtn = noteRow.createEl("button", {
-      cls: "gameeer-note-btn",
-      attr: { type: "button" },
-    });
-    const noteIcon = noteBtn.createSpan({ cls: "gameeer-btn-icon" });
-    setIcon(noteIcon, hasNote ? "file-text" : "file-plus");
-    noteBtn.createSpan({ text: hasNote ? t("detail.openNote") : t("detail.writeNote") });
-    noteBtn.addEventListener("click", () => {
-      void this.openOrCreateGameNote(game);
-    });
 
     const mergeToggleBtn = noteRow.createEl("button", {
       cls: "gameeer-note-btn",
@@ -1163,50 +1410,6 @@ export class GameeerView extends ItemView {
         mergeSearch.focus();
       }
     });
-  }
-
-  private async openOrCreateGameNote(game: GameRecord): Promise<void> {
-    if (game.notePath) {
-      const existing = this.app.vault.getAbstractFileByPath(game.notePath);
-      if (existing instanceof TFile) {
-        await this.app.workspace.getLeaf(false).openFile(existing);
-        return;
-      }
-    }
-
-    const folder = normalizePath(this.plugin.settings.notesFolder || "Gameeer/Game records");
-    const parts = folder.split("/").filter(Boolean);
-    let current = "";
-    for (const part of parts) {
-      current = current ? `${current}/${part}` : part;
-      if (!(await this.app.vault.adapter.exists(current))) {
-        await this.app.vault.adapter.mkdir(current);
-      }
-    }
-
-    const filePath = normalizePath(`${folder}/${sanitizeFileName(game.title)}.md`);
-    let file = this.app.vault.getAbstractFileByPath(filePath);
-    if (!(file instanceof TFile)) {
-      const platList = Array.from(
-        new Set(game.platforms.map((p) => PLATFORM_LABELS[p.platform]))
-      ).join(t("view.listSeparator"));
-      const content = [
-        t("detail.noteHeadingInfo"),
-        t("detail.notePlatform", { platforms: platList || t("detail.unknown") }),
-        t("detail.notePlaytime", { hours: formatHours(game.playtimeHours) }),
-        t("detail.noteHeadingNotes"),
-        ``,
-      ].join("\n");
-      file = await this.app.vault.create(filePath, content);
-    }
-
-    await this.plugin.updateUserGameFields(game.id, { notePath: filePath });
-    this.renderAll();
-
-    if (file instanceof TFile) {
-      await this.app.workspace.getLeaf(false).openFile(file);
-      new Notice(t("detail.noteOpened", { title: game.title }));
-    }
   }
 
   private openPluginSettings(): void {

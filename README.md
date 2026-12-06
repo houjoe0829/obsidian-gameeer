@@ -2,7 +2,7 @@
 
 > **All your games across Steam, PlayStation, Nintendo Switch, and Xbox, right inside Obsidian.**
 
-Gameeer is an Obsidian plugin that brings your multi-platform game library into a clean cover wall inside your vault. Sync playtime, trophies, and achievements on desktop, rate and review games, write on-demand Markdown notes, and browse everything on mobile via Obsidian Sync.
+Gameeer is an Obsidian plugin that brings your multi-platform game library into a clean cover wall inside your vault. Sync playtime, trophies, and achievements on desktop, rate and review games with `@` / `[[` vault note links, and browse everything on mobile via Obsidian Sync.
 
 Available in English, 简体中文, 繁體中文, and 日本語.
 
@@ -10,26 +10,28 @@ Available in English, 简体中文, 繁體中文, and 日本語.
 ![Version](https://img.shields.io/github/manifest-json/v/houjoe0829/obsidian-gameeer?style=flat-square&color=7c3aed&label=version)
 ![License](https://img.shields.io/github/license/houjoe0829/obsidian-gameeer?style=flat-square&color=7c3aed)
 
-<!--
-Screenshots: place PNGs in docs/screenshots/ and uncomment before submitting to obsidian-releases.
 <p align="center">
-  <img src="https://raw.githubusercontent.com/houjoe0829/obsidian-gameeer/main/docs/screenshots/library.png" alt="Gameeer library cover wall" width="760" />
+  <img src="https://raw.githubusercontent.com/houjoe0829/obsidian-gameeer/main/docs/screenshots/library.png" alt="Gameeer multi-platform game library cover wall" width="800" />
 </p>
--->
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/houjoe0829/obsidian-gameeer/main/docs/screenshots/stats.png" alt="Gameeer Playtime Dashboard" width="520" />
+</p>
 
 ## Features
 
 - **Multi-platform cover wall** — browse your entire library with vertical cover art, total playtime overview, status tabs (Playing, Completed, On hold, Wishlist), platform filter chips, instant search, and sorting by last played, playtime, release year, or personal rating.
+- **Playtime dashboard** — click the overview card to inspect total playtime, completion rate, platform breakdown across Steam / PlayStation / Switch / Xbox, playtime distribution, and most played titles.
 - **Desktop auto-sync for 4 platforms** — pull owned titles, playtime, and trophy/achievement summaries from Steam, PlayStation (PSN), Nintendo Switch, and Xbox.
 - **Manual entry & metadata search** — add physical copies, retro titles, or Switch exclusives manually, with optional metadata lookup via Bangumi.
 - **Cross-platform merge & split** — combine the same game played across multiple platforms into a single card with combined playtime and per-platform breakdown, or split it back anytime.
-- **Personal records & Markdown notes** — track status, 5-star ratings, short reviews, and create full Markdown game notes on demand in your vault.
+- **Personal records & linked vault notes** — track status, 5-star ratings, and short reviews with `@` / `[[` autocomplete to link any note in your vault directly from a game's review.
 - **Multi-language UI** — English, 简体中文, 繁體中文, and 日本語. Follows Obsidian's language by default or can be overridden in settings.
 
 ## Desktop vs. Mobile
 
 - **Desktop (macOS / Windows / Linux):** Full feature set, including platform credential setup, manual/automatic platform syncing, library browsing, and personal record editing.
-- **Mobile (iOS / iPadOS / Android):** Browse your synced game library, filter/search, edit personal status/ratings/reviews, add games manually, and open Markdown game notes. Platform syncing is desktop-only; mobile devices receive updated library data via Obsidian Sync (or your preferred vault sync method) without storing platform credentials.
+- **Mobile (iOS / iPadOS / Android):** Browse your synced game library, filter/search, edit personal status/ratings/reviews, add games manually, and open linked vault notes. Platform syncing is desktop-only; mobile devices receive updated library data via Obsidian Sync (or your preferred vault sync method) without storing platform credentials.
 
 ## Installation
 
@@ -73,7 +75,6 @@ Nintendo's Switch Online app API requires signed request headers (`f`-tokens) th
 - **Sensitive credentials** (Steam API key, PSN `npsso` and OAuth tokens, Nintendo session token, Xbox refresh/XSTS tokens) are stored **only in your desktop machine's local storage** (`localStorage`). They are **never** written into your vault files or synced via Obsidian Sync.
 - **Library data** is stored inside your vault (default `Gameeer/Data/library.json` and `Gameeer/Data/activity-log.json`) so it syncs cleanly across your desktop and mobile devices.
 - **Local cover images (optional)** — when **Save cover images locally** is enabled in settings, cover art is resized and compressed to lightweight WebP files inside `<data folder>/covers/` (default `Gameeer/Data/covers/`) for offline viewing and cross-device sync, with automatic fallback to online URLs when a local file is unavailable.
-- **Game notes** are created on demand as standard Markdown files in your configured folder (default `Gameeer/Game records/`).
 
 ## License
 

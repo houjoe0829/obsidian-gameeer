@@ -157,19 +157,6 @@ export class GameeerSettingTab extends PluginSettingTab {
       );
 
     new Setting(containerEl)
-      .setName(t("settings.notesFolderName"))
-      .setDesc(t("settings.notesFolderDesc"))
-      .addText((text) =>
-        text
-          .setPlaceholder("Gameeer/Game records")
-          .setValue(this.plugin.settings.notesFolder)
-          .onChange(async (value) => {
-            this.plugin.settings.notesFolder = value.trim() || "Gameeer/Game records";
-            await this.plugin.saveSettings();
-          })
-      );
-
-    new Setting(containerEl)
       .setName(t("settings.saveCoversName"))
       .setDesc(t("settings.saveCoversDesc"))
       .addToggle((toggle) =>

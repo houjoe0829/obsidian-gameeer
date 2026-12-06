@@ -203,19 +203,63 @@
 }
 
 /* Top overview strip (aligned with Reeeder .qbr-reading-overview) */
+.gameeer-lib button.gameeer-overview,
 .gameeer-overview {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
+  justify-content: flex-start;
   gap: 20px;
   width: fit-content;
   max-width: calc(100% - 48px);
+  height: auto;
   margin: 0 24px 16px;
-  padding: 10px 16px;
+  padding: 10px 14px 10px 16px;
   border: 1px solid var(--ge-border);
   border-radius: 10px;
   background: var(--ge-surface);
+  color: var(--ge-text);
+  box-shadow: none;
+  text-align: left;
+  font-family: inherit;
+  font-weight: 400;
   box-sizing: border-box;
+}
+
+.gameeer-lib button.gameeer-overview.is-interactive {
+  cursor: pointer;
+  transition: background-color 0.16s ease, border-color 0.16s ease;
+}
+
+.gameeer-lib button.gameeer-overview.is-interactive:hover {
+  background: var(--background-modifier-hover);
+  border-color: color-mix(in srgb, var(--ge-text) 20%, var(--ge-border));
+}
+
+.gameeer-lib button.gameeer-overview.is-interactive:focus-visible {
+  outline: 2px solid var(--ge-accent);
+  outline-offset: 2px;
+}
+
+.gameeer-overview-chevron {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-left: -4px;
+  color: var(--ge-muted);
+  opacity: 0.7;
+  transition: transform 0.16s ease, opacity 0.16s ease, color 0.16s ease;
+}
+
+.gameeer-overview-chevron svg {
+  width: 16px;
+  height: 16px;
+}
+
+.gameeer-lib button.gameeer-overview.is-interactive:hover .gameeer-overview-chevron {
+  opacity: 1;
+  color: var(--ge-text);
+  transform: translateX(2px);
 }
 
 .gameeer-stat-block {
@@ -975,6 +1019,10 @@
   margin-top: 4px;
 }
 
+.gameeer-review-box {
+  position: relative;
+}
+
 .gameeer-lib textarea.gameeer-review-input {
   width: 100%;
   min-height: 76px;
@@ -988,6 +1036,119 @@
   line-height: 1.55;
   resize: vertical;
   box-sizing: border-box;
+}
+
+.gameeer-review-suggest[hidden] {
+  display: none;
+}
+
+.gameeer-review-suggest {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(100% + 4px);
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 220px;
+  overflow-y: auto;
+  padding: 5px;
+  border: 1px solid var(--ge-border);
+  border-radius: 9px;
+  background: var(--ge-surface);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.16);
+}
+
+.gameeer-lib button.gameeer-review-suggest-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  padding: 6px 9px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ge-text);
+  text-align: left;
+  box-shadow: none;
+  cursor: pointer;
+}
+
+.gameeer-lib button.gameeer-review-suggest-item:hover,
+.gameeer-lib button.gameeer-review-suggest-item.is-active {
+  background: var(--background-modifier-hover);
+  border-color: var(--ge-border);
+}
+
+.gameeer-review-suggest-title {
+  font-size: 12.5px;
+  font-weight: 500;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.gameeer-review-suggest-path {
+  font-size: 11px;
+  color: var(--ge-muted);
+  max-width: 48%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.gameeer-review-suggest-empty {
+  padding: 8px 6px;
+  font-size: 12px;
+  color: var(--ge-muted);
+  text-align: center;
+}
+
+.gameeer-review-links[hidden] {
+  display: none;
+}
+
+.gameeer-review-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.gameeer-lib button.gameeer-review-link-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 100%;
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid var(--ge-border);
+  border-radius: 999px;
+  background: var(--ge-surface);
+  color: var(--ge-text);
+  font-size: 12px;
+  font-weight: 500;
+  box-shadow: none;
+  cursor: pointer;
+}
+
+.gameeer-lib button.gameeer-review-link-chip:hover {
+  background: var(--background-modifier-hover);
+}
+
+.gameeer-lib button.gameeer-review-link-chip.is-missing {
+  border-style: dashed;
+  color: var(--ge-muted);
+}
+
+.gameeer-review-link-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .gameeer-save-hint {
@@ -1153,6 +1314,7 @@
   .gameeer-lib button.gameeer-chip,
   .gameeer-lib button.gameeer-status-btn,
   .gameeer-lib button.gameeer-note-btn,
+  .gameeer-lib button.gameeer-review-link-chip,
   .gameeer-lib button.gameeer-icon-btn {
     min-height: 40px;
   }
@@ -1655,6 +1817,457 @@ button.gameeer-settings-plat-tab.is-active {
   justify-content: flex-end;
   gap: 8px;
   margin-top: 16px;
+}
+
+/* Stats Dashboard Modal */
+.modal.gameeer-stats-modal-shell {
+  width: min(680px, calc(100vw - 32px));
+  max-width: min(680px, calc(100vw - 32px));
+  max-height: min(84vh, 780px);
+  display: flex;
+  flex-direction: column;
+}
+
+.modal.gameeer-stats-modal-shell .modal-content.gameeer-stats-modal {
+  --ge-bg: var(--background-primary);
+  --ge-text: var(--text-normal);
+  --ge-muted: var(--text-muted);
+  --ge-border: var(--background-modifier-border);
+  --ge-surface: color-mix(in srgb, var(--text-normal) 2.5%, var(--background-primary));
+  --ge-accent: var(--interactive-accent);
+  --ge-plat-steam: #3b82f6;
+  --ge-plat-psn: #6366f1;
+  --ge-plat-switch: #e5484d;
+  --ge-plat-xbox: #16a34a;
+
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  overflow-y: auto;
+  padding-right: 4px;
+  color: var(--ge-text);
+}
+
+.gameeer-stats-header {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-right: 28px;
+}
+
+.gameeer-stats-title {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+}
+
+.gameeer-stats-subtitle {
+  font-size: 13px;
+  color: var(--ge-muted);
+  line-height: 1.4;
+}
+
+.gameeer-stats-empty {
+  padding: 36px 16px;
+  text-align: center;
+  color: var(--ge-muted);
+  font-size: 14px;
+}
+
+/* 1. Hero KPI grid */
+.gameeer-stats-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.gameeer-stats-kpi-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 14px;
+  border: 1px solid var(--ge-border);
+  border-radius: 10px;
+  background: var(--ge-surface);
+  min-width: 0;
+}
+
+.gameeer-stats-kpi-label {
+  font-size: 12px;
+  color: var(--ge-muted);
+  line-height: 1.35;
+}
+
+.gameeer-stats-kpi-value {
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.gameeer-stats-kpi-sub {
+  font-size: 11.5px;
+  color: var(--ge-muted);
+  line-height: 1.35;
+}
+
+/* Section container */
+.gameeer-stats-section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px 16px;
+  border: 1px solid var(--ge-border);
+  border-radius: 12px;
+  background: var(--ge-surface);
+}
+
+.gameeer-stats-sec-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.gameeer-stats-sec-title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.gameeer-stats-sec-hint {
+  font-size: 12px;
+  color: var(--ge-muted);
+}
+
+.gameeer-stats-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ge-accent) 12%, transparent);
+  color: var(--ge-accent);
+  font-size: 11.5px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 2. Platform breakdown */
+.gameeer-stats-plat-bar {
+  display: flex;
+  width: 100%;
+  height: 10px;
+  border-radius: 999px;
+  overflow: hidden;
+  gap: 2px;
+  background: color-mix(in srgb, var(--ge-text) 6%, transparent);
+}
+
+.gameeer-stats-plat-seg {
+  height: 100%;
+  min-width: 4px;
+}
+
+.gameeer-stats-plat-seg.is-steam,
+.gameeer-stats-plat-dot.is-steam {
+  background: var(--ge-plat-steam);
+}
+
+.gameeer-stats-plat-seg.is-psn,
+.gameeer-stats-plat-dot.is-psn {
+  background: var(--ge-plat-psn);
+}
+
+.gameeer-stats-plat-seg.is-switch,
+.gameeer-stats-plat-dot.is-switch {
+  background: var(--ge-plat-switch);
+}
+
+.gameeer-stats-plat-seg.is-xbox,
+.gameeer-stats-plat-dot.is-xbox {
+  background: var(--ge-plat-xbox);
+}
+
+.gameeer-stats-plat-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.gameeer-stats-plat-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border: 1px solid var(--ge-border);
+  border-radius: 9px;
+  background: var(--ge-bg);
+}
+
+.gameeer-stats-plat-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.gameeer-stats-plat-name-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+.gameeer-stats-plat-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.gameeer-stats-plat-name {
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+.gameeer-stats-plat-hours {
+  font-size: 15px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.gameeer-stats-plat-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  color: var(--ge-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.gameeer-stats-dot-sep {
+  opacity: 0.55;
+}
+
+/* 3. Playtime depth distribution */
+.gameeer-stats-depth-list {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.gameeer-stats-depth-row {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr) 56px;
+  align-items: center;
+  gap: 10px;
+}
+
+.gameeer-stats-depth-label {
+  font-size: 12.5px;
+  color: var(--ge-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.gameeer-stats-depth-track {
+  height: 9px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ge-text) 7%, transparent);
+  overflow: hidden;
+}
+
+.gameeer-stats-depth-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ge-accent) 78%, var(--ge-text) 10%);
+}
+
+.gameeer-stats-depth-count {
+  font-size: 12.5px;
+  font-weight: 500;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* 4. Top games leaderboard */
+.gameeer-stats-rank-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.gameeer-stats-modal button.gameeer-stats-rank-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  height: auto;
+  padding: 8px 10px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--ge-text);
+  box-shadow: none;
+  text-align: left;
+  font-family: inherit;
+  font-weight: 400;
+  cursor: pointer;
+  transition: background-color 0.14s ease, border-color 0.14s ease;
+}
+
+.gameeer-stats-modal button.gameeer-stats-rank-row:hover {
+  background: var(--background-modifier-hover);
+  border-color: var(--ge-border);
+}
+
+.gameeer-stats-modal button.gameeer-stats-rank-row:focus-visible {
+  outline: 2px solid var(--ge-accent);
+  outline-offset: 1px;
+}
+
+.gameeer-stats-rank-num {
+  width: 20px;
+  flex-shrink: 0;
+  text-align: center;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ge-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.gameeer-stats-rank-num.is-top {
+  color: var(--ge-accent);
+}
+
+.gameeer-stats-rank-thumb {
+  width: 32px;
+  height: 44px;
+  flex-shrink: 0;
+  border-radius: 5px;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--ge-text) 7%, transparent);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.gameeer-stats-rank-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.gameeer-stats-thumb-icon {
+  display: inline-flex;
+  color: var(--ge-muted);
+  opacity: 0.6;
+}
+
+.gameeer-stats-thumb-icon svg {
+  width: 15px;
+  height: 15px;
+}
+
+.gameeer-stats-rank-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.gameeer-stats-rank-title {
+  font-size: 13.5px;
+  font-weight: 500;
+  line-height: 1.3;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.gameeer-stats-rank-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.gameeer-stats-rank-plat {
+  font-size: 11px;
+  color: var(--ge-muted);
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--ge-text) 6%, transparent);
+  line-height: 1.4;
+}
+
+.gameeer-stats-rank-rating {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-size: 11.5px;
+  color: var(--text-warning, #d98a00);
+  font-variant-numeric: tabular-nums;
+}
+
+.gameeer-stats-star-icon {
+  display: inline-flex;
+  align-items: center;
+}
+
+.gameeer-stats-star-icon svg {
+  width: 11px;
+  height: 11px;
+  fill: currentColor;
+}
+
+.gameeer-stats-rank-bar-track {
+  width: 100%;
+  height: 4px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ge-text) 6%, transparent);
+  overflow: hidden;
+}
+
+.gameeer-stats-rank-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ge-accent) 65%, transparent);
+}
+
+.gameeer-stats-rank-hours {
+  flex-shrink: 0;
+  font-size: 14px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  padding-left: 6px;
+}
+
+@media (max-width: 600px) {
+  .gameeer-stats-kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .gameeer-stats-plat-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .gameeer-stats-depth-row {
+    grid-template-columns: 58px minmax(0, 1fr) 48px;
+    gap: 8px;
+  }
 }
 
 /* Suppress Obsidian aria-label hover hints only on Gameeer-owned surfaces */
