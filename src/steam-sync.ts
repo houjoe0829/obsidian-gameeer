@@ -43,6 +43,24 @@ interface SteamAchievementsResponse {
   };
 }
 
+interface SteamStoreBrowseAssetsRaw {
+  asset_url_format?: string;
+  library_capsule_2x?: string;
+  library_capsule?: string;
+  header?: string;
+  header_2x?: string;
+  main_capsule?: string;
+}
+
+interface SteamStoreBrowseResponse {
+  response?: {
+    store_items?: Array<{
+      appid?: number;
+      assets?: SteamStoreBrowseAssetsRaw;
+    }>;
+  };
+}
+
 export interface SteamSyncProgress {
   stage: "resolving" | "library" | "details" | "done";
   message: string;
@@ -55,6 +73,8 @@ export interface SteamSyncOutput {
 }
 
 const MAX_ENRICH_PER_SYNC = 25;
+const STORE_BROWSE_BATCH_SIZE = 50;
+const STEAM_ASSETS_CDN_BASE = "https://shared.akamai.steamstatic.com/store_item_assets/";
 
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => window.setTimeout(resolve, ms));
@@ -73,11 +93,69 @@ function stripHtml(text?: string): string | undefined {
 }
 
 function buildSteamCoverUrl(appid: number): string {
-  return `https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/${appid}/library_600x900_2x.jpg`;
+  return `${STEAM_ASSETS_CDN_BASE}steam/apps/${appid}/library_600x900_2x.jpg`;
 }
 
 function buildSteamHeaderUrl(appid: number): string {
-  return `https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/${appid}/header.jpg`;
+  return `${STEAM_ASSETS_CDN_BASE}steam/apps/${appid}/header.jpg`;
+}
+
+function buildSteamAssetUrl(
+  format: string | undefined,
+  filename: string | undefined
+): string | undefined {
+  if (!filename) return undefined;
+  if (/^https?:\/\//i.test(filename)) return filename;
+  if (!format) return undefined;
+  const relativePath = format.replace("${FILENAME}", filename).replace(/^\/+/, "");
+  return `${STEAM_ASSETS_CDN_BASE}${relativePath}`;
+}
+
+async function fetchSteamStoreAssets(
+  appids: number[]
+): Promise<Map<number, { coverUrl?: string; fallbackCoverUrl?: string }>> {
+  const result = new Map<number, { coverUrl?: string; fallbackCoverUrl?: string }>();
+  if (appids.length === 0) return result;
+
+  const lang = currentSteamStoreLang();
+  for (let i = 0; i < appids.length; i += STORE_BROWSE_BATCH_SIZE) {
+    const batch = appids.slice(i, i + STORE_BROWSE_BATCH_SIZE);
+    const input = {
+      ids: batch.map((appid) => ({ appid })),
+      context: { language: lang, country_code: "US" },
+      data_request: { include_assets: true },
+    };
+    const url =
+      `https://api.steampowered.com/IStoreBrowseService/GetItems/v1/` +
+      `?input_json=${encodeURIComponent(JSON.stringify(input))}`;
+
+    try {
+      const res = await requestUrl({ url, method: "GET", throw: false });
+      if (res.status !== 200) continue;
+      const json = res.json as SteamStoreBrowseResponse;
+      const items = json?.response?.store_items;
+      if (!Array.isArray(items)) continue;
+
+      for (const item of items) {
+        if (typeof item.appid !== "number" || !item.assets) continue;
+        const a = item.assets;
+        const coverUrl =
+          buildSteamAssetUrl(a.asset_url_format, a.library_capsule_2x) ||
+          buildSteamAssetUrl(a.asset_url_format, a.library_capsule);
+        const fallbackCoverUrl =
+          buildSteamAssetUrl(a.asset_url_format, a.header) ||
+          buildSteamAssetUrl(a.asset_url_format, a.header_2x) ||
+          buildSteamAssetUrl(a.asset_url_format, a.main_capsule);
+        if (coverUrl || fallbackCoverUrl) {
+          result.set(item.appid, { coverUrl, fallbackCoverUrl });
+        }
+      }
+    } catch {
+      // Ignore batch errors and keep fallback URLs.
+    }
+  }
+
+  return result;
 }
 
 export async function resolveSteamId64(
@@ -248,6 +326,7 @@ export async function syncSteamLibrary(
   const incoming: IncomingPlatformGame[] = rawGames.map((raw) => {
     const appid = raw.appid;
     const externalId = String(appid);
+    const existing = existingByAppId.get(externalId);
     const playtimeHours = roundHours((raw.playtime_forever ?? 0) / 60);
     const playtime2WeeksHours = roundHours((raw.playtime_2weeks ?? 0) / 60);
     const lastPlayedAt =
@@ -256,8 +335,8 @@ export async function syncSteamLibrary(
         : undefined;
 
     const title = raw.name?.trim() || `Steam App ${appid}`;
-    const coverUrl = buildSteamCoverUrl(appid);
-    const fallbackCoverUrl = buildSteamHeaderUrl(appid);
+    const coverUrl = existing?.coverUrl || buildSteamCoverUrl(appid);
+    const fallbackCoverUrl = existing?.fallbackCoverUrl || buildSteamHeaderUrl(appid);
 
     return {
       entry: {
@@ -275,6 +354,34 @@ export async function syncSteamLibrary(
       fallbackCoverUrl,
     };
   });
+
+  // Resolve hashed Steam CDN asset URLs for newly added games or existing games missing a local cover.
+  const appidsNeedingAssets: number[] = [];
+  for (const item of incoming) {
+    const existing = existingByAppId.get(item.entry.externalId);
+    if (!existing || !existing.localCoverPath) {
+      const appid = Number(item.entry.externalId);
+      if (Number.isFinite(appid)) {
+        appidsNeedingAssets.push(appid);
+      }
+    }
+  }
+  if (appidsNeedingAssets.length > 0) {
+    const resolvedAssets = await fetchSteamStoreAssets(appidsNeedingAssets);
+    for (const item of incoming) {
+      const appid = Number(item.entry.externalId);
+      const assets = resolvedAssets.get(appid);
+      if (!assets) continue;
+      if (assets.coverUrl) {
+        item.coverUrl = assets.coverUrl;
+        item.entry.coverUrl = assets.coverUrl;
+      }
+      if (assets.fallbackCoverUrl) {
+        item.fallbackCoverUrl = assets.fallbackCoverUrl;
+        item.entry.fallbackCoverUrl = assets.fallbackCoverUrl;
+      }
+    }
+  }
 
   // Incrementally enrich store details (Chinese title, genres, release year, summary) & achievements
   // for played games that haven't been enriched yet, or whose playtime changed since last sync.
@@ -327,7 +434,10 @@ export async function syncSteamLibrary(
           if (details.releaseYear) item.releaseYear = details.releaseYear;
           if (details.genres) item.genres = details.genres;
           if (details.summary) item.summary = details.summary;
-          if (details.headerUrl) item.fallbackCoverUrl = details.headerUrl;
+          if (details.headerUrl) {
+            item.fallbackCoverUrl = details.headerUrl;
+            item.entry.fallbackCoverUrl = details.headerUrl;
+          }
         }
       }
 
