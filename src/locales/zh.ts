@@ -132,7 +132,7 @@ const zh: TranslationDictionary = {
   "settings.minPlaytimeName": "隐藏时长阈值（分钟）",
   "settings.minPlaytimeDesc": "填 0 表示仅隐藏无游玩时长的游戏；例如填 10 则隐藏 10 分钟以内且未手动标记状态的游戏。",
   "settings.dataFolderName": "数据目录",
-  "settings.dataFolderDesc": "存放 library.json 与 activity-log.json 的目录，随 Obsidian Sync 跨设备同步。",
+  "settings.dataFolderDesc": "存放 library.json、activity-log.json 与 user-ops 分片日志的目录，随 Obsidian Sync 跨设备同步。",
   "settings.saveCoversName": "将封面图保存到本地",
   "settings.saveCoversDesc": "开启后，桌面端同步或添加游戏时会将封面图压缩为 WebP 保存到数据目录的 covers 子目录，离线也能显示并随笔记库同步。关闭时保留已有文件。",
   "settings.downloadCoversName": "下载并压缩本地封面",

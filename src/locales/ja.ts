@@ -132,7 +132,7 @@ const ja: TranslationDictionary = {
   "settings.minPlaytimeName": "非表示しきい値（分）",
   "settings.minPlaytimeDesc": "0 の場合は未プレイのみ非表示。例：10 にすると 10 分以下の未分類ゲームを非表示にします。",
   "settings.dataFolderName": "データフォルダ",
-  "settings.dataFolderDesc": "library.json と activity-log.json の保存先フォルダ（Obsidian Sync で端末間同期）。",
+  "settings.dataFolderDesc": "library.json・activity-log.json・端末別 user-ops ログの保存先フォルダ（Obsidian Sync で端末間同期）。",
   "settings.saveCoversName": "カバー画像をローカルに保存",
   "settings.saveCoversDesc": "有効にすると、デスクトップでの同期や手動追加時にカバー画像を軽量な WebP に圧縮してデータフォルダ内の covers に保存し、オフライン表示や同期に対応します。無効にしても既存ファイルは削除されません。",
   "settings.downloadCoversName": "ローカルカバーの取得と圧縮",

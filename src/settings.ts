@@ -160,6 +160,7 @@ export class GameeerSettingTab extends PluginSettingTab {
           .onChange(async (value) => {
             this.plugin.settings.dataFolder = value.trim() || DEFAULT_DATA_FOLDER;
             await this.plugin.saveSettings();
+            this.plugin.handleDataFolderChanged();
           })
       );
 

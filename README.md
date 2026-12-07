@@ -73,7 +73,7 @@ Nintendo's Switch Online app API requires signed request headers (`f`-tokens) th
 ### Credential & data storage
 
 - **Sensitive credentials** (Steam API key, PSN `npsso` and OAuth tokens, Nintendo session token, Xbox refresh/XSTS tokens) are stored **only in your desktop machine's local storage** (`localStorage`). They are **never** written into your vault files or synced via Obsidian Sync.
-- **Library data** is stored inside your vault (default `Gameeer/Data/library.json` and `Gameeer/Data/activity-log.json`) so it syncs cleanly across your desktop and mobile devices.
+- **Library data** — objective platform library data is written on desktop inside your vault (default `Gameeer/Data/library.json` and `Gameeer/Data/activity-log.json`). Personal edits (status, ratings, short reviews, manual entries, merges, splits, and manual hours) are appended to per-device JSONL shards under `<data folder>/user-ops/<device-id>.jsonl` and merged on read so concurrent edits across desktop and mobile stay conflict-free over Obsidian Sync.
 - **Local cover images (optional)** — when **Save cover images locally** is enabled in settings, cover art is resized and compressed to lightweight WebP files inside `<data folder>/covers/` (default `Gameeer/Data/covers/`) for offline viewing and cross-device sync, with automatic fallback to online URLs when a local file is unavailable.
 
 ## License

@@ -9,37 +9,23 @@ import {
   NintendoTokenCache,
   PlatformEntry,
   PsnTokenCache,
-  TrophySummary,
   XboxTokenCache,
 } from "./types";
+import {
+  getLocalDateKey,
+  normalizeGameTitle,
+  recomputeAggregates,
+  roundHours,
+} from "./user-ops-model";
+
+export {
+  getLocalDateKey,
+  normalizeGameTitle,
+  recomputeAggregates,
+  roundHours,
+};
 
 const CREDENTIALS_STORAGE_KEY = "gameeer-desktop-credentials-v1";
-
-export function normalizeGameTitle(title: string): string {
-  const cleaned = title
-    .replace(/[™®©]/g, "")
-    // Strip trailing console / edition platform suffixes like "PS4 & PS5", "(PS5)", "Xbox One", "(Windows)"
-    .replace(
-      /(?:\s*[-–—:|/]?\s*(?:\(?\s*(?:for\s+)?(?:ps4\s*[&/]\s*ps5|ps5\s*[&/]\s*ps4|ps4|ps5|xbox\s*series\s*x\s*[|/]\s*s|xbox\s*one|xbox|windows|pc)\s*\)?))+$/i,
-      ""
-    );
-  return cleaned
-    .toLowerCase()
-    .replace(/[\s\-_:：·•'"’‘“”!?！？()（）[\]【】,，.。/\\]+/g, "")
-    .trim();
-}
-
-export function roundHours(hours: number): number {
-  if (!Number.isFinite(hours) || hours <= 0) return 0;
-  return Math.round(hours * 10) / 10;
-}
-
-export function getLocalDateKey(date = new Date()): string {
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  const day = String(date.getDate()).padStart(2, "0");
-  return `${year}-${month}-${day}`;
-}
 
 export function createEmptyLibrary(): LibraryData {
   return {
@@ -164,80 +150,16 @@ export function saveDesktopCredentials(creds: DesktopCredentials): void {
   window.localStorage.setItem(CREDENTIALS_STORAGE_KEY, JSON.stringify(cleaned));
 }
 
-export function recomputeAggregates(game: GameRecord): GameRecord {
-  let totalHours = 0;
-  let total2Weeks = 0;
-  let firstPlayedAt: string | undefined;
-  let lastPlayedAt: string | undefined;
-  let totalPlayCount = 0;
-  let hasPlayCount = false;
-
-  let unlockedTotal = 0;
-  let trophyTotal = 0;
-  let platinum = 0;
-  let gold = 0;
-  let silver = 0;
-  let bronze = 0;
-  let hasTrophy = false;
-  let hasMedals = false;
-  let latestSync = game.syncedAt || "";
-
-  for (const entry of game.platforms) {
-    totalHours += Math.max(0, entry.playtimeHours || 0);
-    total2Weeks += Math.max(0, entry.playtime2WeeksHours || 0);
-
-    if (entry.firstPlayedAt && (!firstPlayedAt || entry.firstPlayedAt < firstPlayedAt)) {
-      firstPlayedAt = entry.firstPlayedAt;
-    }
-    if (entry.lastPlayedAt && (!lastPlayedAt || entry.lastPlayedAt > lastPlayedAt)) {
-      lastPlayedAt = entry.lastPlayedAt;
-    }
-    if (typeof entry.playCount === "number" && entry.playCount > 0) {
-      totalPlayCount += entry.playCount;
-      hasPlayCount = true;
-    }
-    if (entry.syncedAt && entry.syncedAt > latestSync) {
-      latestSync = entry.syncedAt;
-    }
-    if (entry.trophySummary && entry.trophySummary.total > 0) {
-      hasTrophy = true;
-      unlockedTotal += entry.trophySummary.unlocked;
-      trophyTotal += entry.trophySummary.total;
-      if (
-        entry.trophySummary.platinum !== undefined ||
-        entry.trophySummary.gold !== undefined ||
-        entry.trophySummary.silver !== undefined ||
-        entry.trophySummary.bronze !== undefined
-      ) {
-        hasMedals = true;
-        platinum += entry.trophySummary.platinum ?? 0;
-        gold += entry.trophySummary.gold ?? 0;
-        silver += entry.trophySummary.silver ?? 0;
-        bronze += entry.trophySummary.bronze ?? 0;
-      }
-    }
-  }
-
-  let trophySummary: TrophySummary | undefined;
-  if (hasTrophy && trophyTotal > 0) {
-    trophySummary = {
-      unlocked: unlockedTotal,
-      total: trophyTotal,
-      percentage: Math.round((unlockedTotal / trophyTotal) * 100),
-      ...(hasMedals ? { platinum, gold, silver, bronze } : {}),
-    };
-  }
-
-  return {
-    ...game,
-    playtimeHours: roundHours(totalHours),
-    playtime2WeeksHours: roundHours(total2Weeks),
-    firstPlayedAt,
-    lastPlayedAt,
-    playCount: hasPlayCount ? totalPlayCount : undefined,
-    trophySummary,
-    syncedAt: latestSync,
-  };
+export interface ManualGameInput {
+  title: string;
+  platform: GamePlatform;
+  externalId?: string;
+  coverUrl?: string;
+  releaseYear?: number;
+  genres?: string[];
+  description?: string;
+  playtimeHours: number;
+  status: GameRecord["status"];
 }
 
 export interface IncomingPlatformGame {
@@ -470,38 +392,15 @@ export class GameeerStorage {
   }
 
   /**
-   * Saves library.json with cross-device protection:
-   * reads disk first and keeps newer userUpdatedAt edits if another device updated a game.
+   * Saves the desktop-owned objective platform library baseline to library.json.
+   * Per-device user edits are stored separately under user-ops/ shards.
    */
-  async saveLibrary(next: LibraryData): Promise<LibraryData> {
+  async saveBaseLibrary(next: LibraryData): Promise<LibraryData> {
     await this.ensureFolder(this.getSettings().dataFolder);
-    const onDisk = await this.loadLibrary();
-    const diskById = new Map(onDisk.games.map((g) => [g.id, g]));
-
-    const safeGames = next.games.map((localGame) => {
-      const diskGame = diskById.get(localGame.id);
-      if (
-        diskGame?.userUpdatedAt &&
-        (!localGame.userUpdatedAt || diskGame.userUpdatedAt > localGame.userUpdatedAt)
-      ) {
-        return {
-          ...localGame,
-          status: diskGame.status,
-          rating: diskGame.rating,
-          shortReview: diskGame.shortReview,
-          notePath: diskGame.notePath,
-          userUpdatedAt: diskGame.userUpdatedAt,
-        };
-      }
-      return localGame;
-    });
-
     const payload: LibraryData = {
       ...next,
       version: 1,
-      games: safeGames,
     };
-
     await this.app.vault.adapter.write(
       this.libraryPath,
       JSON.stringify(payload, null, 2)
@@ -535,223 +434,4 @@ export class GameeerStorage {
       JSON.stringify(log, null, 2)
     );
   }
-}
-
-export function mergeTwoGames(
-  existingGames: GameRecord[],
-  primaryId: string,
-  secondaryId: string,
-  nowIso: string
-): { games: GameRecord[]; merged: GameRecord } | null {
-  if (primaryId === secondaryId) return null;
-  const primary = existingGames.find((g) => g.id === primaryId);
-  const secondary = existingGames.find((g) => g.id === secondaryId);
-  if (!primary || !secondary) return null;
-
-  const combinedPlatforms: PlatformEntry[] = primary.platforms.map((p) => ({ ...p }));
-  for (const entry of secondary.platforms) {
-    const exists = combinedPlatforms.some(
-      (p) => p.platform === entry.platform && p.externalId === entry.externalId
-    );
-    if (!exists) {
-      combinedPlatforms.push({ ...entry });
-    }
-  }
-
-  const mergedReviews =
-    primary.shortReview && secondary.shortReview && primary.shortReview !== secondary.shortReview
-      ? `${primary.shortReview}\n${secondary.shortReview}`
-      : primary.shortReview || secondary.shortReview || "";
-
-  const merged = recomputeAggregates({
-    ...primary,
-    coverUrl: primary.coverUrl || secondary.coverUrl,
-    fallbackCoverUrl: primary.fallbackCoverUrl || secondary.fallbackCoverUrl,
-    localCoverPath: primary.localCoverPath || secondary.localCoverPath,
-    releaseYear: primary.releaseYear ?? secondary.releaseYear,
-    genres: primary.genres.length > 0 ? [...primary.genres] : [...secondary.genres],
-    summary: primary.summary ?? secondary.summary,
-    platforms: combinedPlatforms,
-    status: primary.status !== "untagged" ? primary.status : secondary.status,
-    rating: primary.rating > 0 ? primary.rating : secondary.rating,
-    shortReview: mergedReviews,
-    notePath: primary.notePath || secondary.notePath || "",
-    userUpdatedAt: nowIso,
-  });
-
-  const games = existingGames
-    .filter((g) => g.id !== secondaryId)
-    .map((g) => (g.id === primaryId ? merged : g));
-
-  return { games, merged };
-}
-
-export function splitPlatformEntry(
-  existingGames: GameRecord[],
-  gameId: string,
-  platform: GamePlatform,
-  externalId: string,
-  nowIso: string
-): { games: GameRecord[]; updated: GameRecord; created: GameRecord } | null {
-  const target = existingGames.find((g) => g.id === gameId);
-  if (!target || target.platforms.length <= 1) return null;
-
-  const entryIdx = target.platforms.findIndex(
-    (p) => p.platform === platform && p.externalId === externalId
-  );
-  if (entryIdx < 0) return null;
-
-  const extracted = { ...target.platforms[entryIdx] };
-  const remaining = target.platforms.filter((_, idx) => idx !== entryIdx).map((p) => ({ ...p }));
-
-  const updated = recomputeAggregates({
-    ...target,
-    platforms: remaining,
-    userUpdatedAt: nowIso,
-  });
-
-  let newId = `${extracted.platform}-${extracted.externalId}`;
-  if (existingGames.some((g) => g.id === newId)) {
-    newId = `${newId}-${Date.now()}`;
-  }
-
-  const created = recomputeAggregates({
-    id: newId,
-    normalizedTitle: normalizeGameTitle(extracted.title) || newId,
-    title: extracted.title,
-    coverUrl: extracted.coverUrl || target.coverUrl || "",
-    fallbackCoverUrl: extracted.fallbackCoverUrl || target.fallbackCoverUrl,
-    releaseYear: target.releaseYear,
-    genres: [...target.genres],
-    platforms: [extracted],
-    playtimeHours: extracted.playtimeHours,
-    playtime2WeeksHours: extracted.playtime2WeeksHours,
-    firstPlayedAt: extracted.firstPlayedAt,
-    lastPlayedAt: extracted.lastPlayedAt,
-    playCount: extracted.playCount,
-    trophySummary: extracted.trophySummary,
-    syncedAt: extracted.syncedAt || nowIso,
-    status: "untagged",
-    rating: 0,
-    shortReview: "",
-    notePath: "",
-    userUpdatedAt: nowIso,
-  });
-
-  const games = existingGames.map((g) => (g.id === gameId ? updated : g));
-  games.push(created);
-
-  return { games, updated, created };
-}
-
-export interface ManualGameInput {
-  title: string;
-  platform: GamePlatform;
-  externalId?: string;
-  coverUrl?: string;
-  releaseYear?: number;
-  genres?: string[];
-  description?: string;
-  playtimeHours: number;
-  status: GameRecord["status"];
-}
-
-export function addManualGame(
-  existingGames: GameRecord[],
-  input: ManualGameInput,
-  nowIso: string
-): { games: GameRecord[]; record: GameRecord; mergedIntoExisting: boolean } {
-  const title = input.title.trim();
-  const hours = roundHours(input.playtimeHours);
-  const externalId = input.externalId?.trim() || `manual-${Date.now()}`;
-  const incoming: IncomingPlatformGame = {
-    displayTitle: title,
-    coverUrl: input.coverUrl?.trim() || undefined,
-    releaseYear: input.releaseYear,
-    genres: input.genres && input.genres.length > 0 ? input.genres : undefined,
-    summary: input.description?.trim() ? { description: input.description.trim() } : undefined,
-    entry: {
-      platform: input.platform,
-      externalId,
-      title,
-      coverUrl: input.coverUrl?.trim() || undefined,
-      playtimeHours: hours,
-      playtime2WeeksHours: 0,
-      lastPlayedAt: hours > 0 ? nowIso : undefined,
-      syncedAt: nowIso,
-    },
-  };
-
-  const mergedRes = mergePlatformGames(existingGames, [incoming], nowIso);
-  const mergedIntoExisting = mergedRes.addedCount === 0;
-  const targetIdx = mergedRes.games.findIndex((g) =>
-    g.platforms.some((p) => p.platform === input.platform && p.externalId === externalId)
-  );
-
-  if (targetIdx >= 0) {
-    const current = mergedRes.games[targetIdx];
-    const nextStatus =
-      current.status === "untagged" && input.status !== "untagged"
-        ? input.status
-        : current.status;
-    mergedRes.games[targetIdx] = {
-      ...current,
-      status: nextStatus,
-      userUpdatedAt: nowIso,
-    };
-    return {
-      games: mergedRes.games,
-      record: mergedRes.games[targetIdx],
-      mergedIntoExisting,
-    };
-  }
-
-  return {
-    games: mergedRes.games,
-    record: mergedRes.games[mergedRes.games.length - 1],
-    mergedIntoExisting,
-  };
-}
-
-export function updatePlatformEntryHours(
-  existingGames: GameRecord[],
-  gameId: string,
-  platform: GamePlatform,
-  externalId: string,
-  nextHours: number,
-  nowIso: string
-): { games: GameRecord[]; deltaHours: number } | null {
-  const target = existingGames.find((g) => g.id === gameId);
-  if (!target) return null;
-
-  const entryIdx = target.platforms.findIndex(
-    (p) => p.platform === platform && p.externalId === externalId
-  );
-  if (entryIdx < 0) return null;
-
-  const cleanedHours = roundHours(nextHours);
-  const prevHours = target.platforms[entryIdx].playtimeHours || 0;
-  const deltaHours = roundHours(cleanedHours - prevHours);
-
-  const nextPlatforms = target.platforms.map((p, idx) =>
-    idx === entryIdx
-      ? {
-          ...p,
-          playtimeHours: cleanedHours,
-          lastPlayedAt: deltaHours > 0 ? nowIso : p.lastPlayedAt,
-          syncedAt: nowIso,
-        }
-      : { ...p }
-  );
-
-  const updated = recomputeAggregates({
-    ...target,
-    platforms: nextPlatforms,
-    userUpdatedAt: nowIso,
-  });
-
-  return {
-    games: existingGames.map((g) => (g.id === gameId ? updated : g)),
-    deltaHours,
-  };
 }

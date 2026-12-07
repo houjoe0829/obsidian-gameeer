@@ -130,7 +130,7 @@ const en = {
   "settings.minPlaytimeName": "Minimum playtime threshold (minutes)",
   "settings.minPlaytimeDesc": "Set to 0 to hide only 0-minute games; e.g. 10 hides untagged games played for 10 minutes or less.",
   "settings.dataFolderName": "Data folder",
-  "settings.dataFolderDesc": "Vault folder for library.json and activity-log.json, synced across devices with Obsidian Sync.",
+  "settings.dataFolderDesc": "Vault folder for library.json, activity-log.json, and per-device user-ops logs, synced across devices with Obsidian Sync.",
   "settings.saveCoversName": "Save cover images locally",
   "settings.saveCoversDesc": "Download and compress cover images as lightweight WebP files into the covers subfolder of your data folder on desktop sync or manual add for offline viewing and vault sync. Turning this off keeps existing files.",
   "settings.downloadCoversName": "Download and optimize local covers",

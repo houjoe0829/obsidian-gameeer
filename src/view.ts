@@ -355,6 +355,14 @@ export class GameeerView extends ItemView {
     this.drawerEl.hidden = true;
   }
 
+  private isEditingSelectedDetail(): boolean {
+    if (this.drawerEl.hidden || !this.selectedGameId) return false;
+    const activeEl = this.containerEl.ownerDocument.activeElement;
+    if (!activeEl || !this.drawerEl.contains(activeEl)) return false;
+    const tag = activeEl.tagName;
+    return tag === "TEXTAREA" || tag === "INPUT";
+  }
+
   private renderAll(): void {
     this.updateSyncIndicator();
     this.renderBanner();
@@ -362,9 +370,16 @@ export class GameeerView extends ItemView {
     this.renderToolbar();
     this.renderGrid();
     if (this.selectedGameId) {
-      const target = this.plugin.library.games.find((g) => g.id === this.selectedGameId);
+      const canonicalId = this.plugin.resolveCanonicalGameId(this.selectedGameId);
+      const target =
+        this.plugin.library.games.find((g) => g.id === canonicalId) ??
+        this.plugin.library.games.find((g) => g.id === this.selectedGameId);
       if (target) {
-        this.renderDetailDrawer(target);
+        const switchedTarget = target.id !== this.selectedGameId;
+        this.selectedGameId = target.id;
+        if (switchedTarget || !this.isEditingSelectedDetail()) {
+          this.renderDetailDrawer(target);
+        }
       } else {
         this.closeDetail();
       }

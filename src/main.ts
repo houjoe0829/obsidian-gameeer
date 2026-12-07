@@ -1,4 +1,11 @@
-import { Notice, Platform, Plugin, TAbstractFile } from "obsidian";
+import {
+  EventRef,
+  Notice,
+  Platform,
+  Plugin,
+  TAbstractFile,
+  normalizePath,
+} from "obsidian";
 import { downloadCoverForGame, downloadMissingCovers } from "./cover-cache";
 import { normalizeLanguage, setLanguage, t } from "./i18n";
 import { syncNintendoLibrary } from "./nintendo-sync";
@@ -11,15 +18,11 @@ import {
   GameeerStorage,
   IncomingPlatformGame,
   ManualGameInput,
-  addManualGame,
   appendActivityDeltas,
   createEmptyActivityLog,
   createEmptyLibrary,
   loadDesktopCredentials,
   mergePlatformGames,
-  mergeTwoGames,
-  splitPlatformEntry,
-  updatePlatformEntryHours,
 } from "./storage";
 import {
   ActivityLogData,
@@ -30,7 +33,35 @@ import {
   GameeerSettings,
   LibraryData,
 } from "./types";
+import {
+  EntryAssignOp,
+  FieldOp,
+  LocalCoverOp,
+  ManualEntryOp,
+  OpKeyRef,
+  PlatformHoursOp,
+  UserOpRecord,
+  getNextMonotonicTimestamp,
+  makeFieldOpKey,
+  makePlatformEntryKey,
+  materializeLibrary,
+  normalizeGameTitle,
+  parseIsoTimestamp,
+  resolveCanonicalGameId,
+  roundHours,
+} from "./user-ops-model";
+import { UserOpsStore } from "./user-ops-store";
+import {
+  SyncPluginHostApp,
+  VaultSyncWaiter,
+  createVaultSyncWaiter,
+  isVaultSyncBusy,
+} from "./vault-sync-state";
 import { GameeerView, VIEW_TYPE_GAMEEER } from "./view";
+
+interface RawVaultEvents {
+  on(name: "raw", callback: (path: string) => void): EventRef;
+}
 
 export type PlatformSyncRunState =
   | "idle"
@@ -71,9 +102,11 @@ function createInitialPlatformStatuses(): Record<GamePlatform, PlatformSyncStatu
 
 export default class GameeerPlugin extends Plugin {
   settings: GameeerSettings = { ...DEFAULT_SETTINGS };
+  baseLibrary: LibraryData = createEmptyLibrary();
   library: LibraryData = createEmptyLibrary();
   activityLog: ActivityLogData = createEmptyActivityLog();
   storage!: GameeerStorage;
+  userOpsStore!: UserOpsStore;
 
   isSyncing = false;
   isDownloadingCovers = false;
@@ -89,12 +122,26 @@ export default class GameeerPlugin extends Plugin {
   };
   private settingTab: GameeerSettingTab | null = null;
   private syncListeners = new Set<() => void>();
+  private syncWaiter: VaultSyncWaiter | null = null;
   private startupSyncTimer: number | null = null;
-  private lastInternalWriteAt = 0;
+  private remoteReloadTimer: number | null = null;
+  private remoteReloadIncludeBase = false;
+  private dataFolderReloadTimer: number | null = null;
+  private isWritingBaseLibrary = false;
+  private lastBaseWriteAt = 0;
+  private isUnloaded = false;
 
   async onload(): Promise<void> {
+    this.isUnloaded = false;
     await this.loadSettings();
     this.storage = new GameeerStorage(this.app, () => this.settings);
+    this.userOpsStore = new UserOpsStore(
+      this.app,
+      () => this.settings.dataFolder
+    );
+    this.syncWaiter = createVaultSyncWaiter(
+      this.app as unknown as SyncPluginHostApp
+    );
 
     this.registerView(VIEW_TYPE_GAMEEER, (leaf) => new GameeerView(leaf, this));
 
@@ -123,33 +170,78 @@ export default class GameeerPlugin extends Plugin {
     this.settingTab = new GameeerSettingTab(this.app, this);
     this.addSettingTab(this.settingTab);
 
-    // Reload view automatically when library.json or activity-log.json is updated via Obsidian Sync
+    // Reload view automatically when remote user-ops shards or desktop base files update via Obsidian Sync
     this.registerEvent(
-      this.app.vault.on("modify", (file: TAbstractFile) => {
-        if (
-          file.path !== this.storage.libraryPath &&
-          file.path !== this.storage.activityLogPath
-        ) {
-          return;
-        }
-        if (Date.now() - this.lastInternalWriteAt < 1500) return;
-        void this.reloadLibraryFromDisk().then(() => this.refreshViews());
+      this.app.vault.on("create", (file: TAbstractFile) => {
+        this.handleVaultPathChange(file.path);
       })
     );
+    this.registerEvent(
+      this.app.vault.on("modify", (file: TAbstractFile) => {
+        this.handleVaultPathChange(file.path);
+      })
+    );
+    this.registerEvent(
+      this.app.vault.on("delete", (file: TAbstractFile) => {
+        this.handleVaultPathChange(file.path);
+      })
+    );
+    this.registerEvent(
+      this.app.vault.on("rename", (file: TAbstractFile, oldPath: string) => {
+        this.handleVaultPathChange(oldPath);
+        this.handleVaultPathChange(file.path);
+      })
+    );
+    this.registerEvent(
+      (this.app.vault as unknown as RawVaultEvents).on(
+        "raw",
+        (path: string) => {
+          this.handleVaultPathChange(path);
+        }
+      )
+    );
+
+    this.registerDomEvent(document, "visibilitychange", () => {
+      if (document.visibilityState === "visible") {
+        this.scheduleRemoteReload({ includeBase: true });
+      }
+    });
 
     this.app.workspace.onLayoutReady(() => {
       void this.reloadLibraryFromDisk().then(() => {
+        if (this.isUnloaded) return;
         this.refreshViews();
+        if (isVaultSyncBusy(this.app as unknown as SyncPluginHostApp)) {
+          this.syncWaiter?.whenSettled(() => {
+            if (this.isUnloaded) return;
+            void this.reloadLibraryFromDisk().then(() => {
+              if (!this.isUnloaded) {
+                this.refreshViews();
+              }
+            });
+          });
+        }
         this.scheduleDesktopAutoSync();
       });
     });
   }
 
   onunload(): void {
+    this.isUnloaded = true;
     if (this.startupSyncTimer !== null) {
       window.clearTimeout(this.startupSyncTimer);
       this.startupSyncTimer = null;
     }
+    if (this.remoteReloadTimer !== null) {
+      window.clearTimeout(this.remoteReloadTimer);
+      this.remoteReloadTimer = null;
+    }
+    if (this.dataFolderReloadTimer !== null) {
+      window.clearTimeout(this.dataFolderReloadTimer);
+      this.dataFolderReloadTimer = null;
+    }
+    this.syncWaiter?.dispose();
+    this.syncWaiter = null;
   }
 
   async loadSettings(): Promise<void> {
@@ -163,13 +255,104 @@ export default class GameeerPlugin extends Plugin {
     await this.saveData(this.settings);
   }
 
-  async reloadLibraryFromDisk(): Promise<void> {
-    const [lib, log] = await Promise.all([
-      this.storage.loadLibrary(),
-      this.storage.loadActivityLog(),
-    ]);
-    this.library = lib;
-    this.activityLog = log;
+  handleDataFolderChanged(): void {
+    if (this.dataFolderReloadTimer !== null) {
+      window.clearTimeout(this.dataFolderReloadTimer);
+    }
+    this.dataFolderReloadTimer = window.setTimeout(() => {
+      this.dataFolderReloadTimer = null;
+      if (this.isUnloaded) return;
+      this.userOpsStore.resetForDataFolderChange();
+      void this.reloadLibraryFromDisk().then(() => {
+        if (!this.isUnloaded) {
+          this.refreshViews();
+        }
+      });
+    }, 400);
+  }
+
+  resolveCanonicalGameId(gameId: string): string {
+    return resolveCanonicalGameId(gameId, this.userOpsStore.getWatermark());
+  }
+
+  private rematerializeFromWatermark(): void {
+    this.library = materializeLibrary(
+      this.baseLibrary,
+      this.userOpsStore.getWatermark()
+    );
+  }
+
+  private handleVaultPathChange(path: string): void {
+    if (!path) return;
+    const norm = normalizePath(path);
+    if (this.userOpsStore.isOwnShardPath(norm)) {
+      return;
+    }
+    if (this.userOpsStore.isRemoteShardPath(norm)) {
+      this.scheduleRemoteReload({ includeBase: false });
+      return;
+    }
+    if (
+      norm === this.storage.libraryPath ||
+      norm === this.storage.activityLogPath
+    ) {
+      if (
+        Platform.isDesktop &&
+        (this.isWritingBaseLibrary || Date.now() - this.lastBaseWriteAt < 1200)
+      ) {
+        return;
+      }
+      this.scheduleRemoteReload({ includeBase: true });
+    }
+  }
+
+  private scheduleRemoteReload(options: { includeBase: boolean }): void {
+    this.remoteReloadIncludeBase =
+      this.remoteReloadIncludeBase || options.includeBase;
+    if (this.remoteReloadTimer !== null) {
+      window.clearTimeout(this.remoteReloadTimer);
+    }
+    this.remoteReloadTimer = window.setTimeout(() => {
+      this.remoteReloadTimer = null;
+      if (this.isUnloaded) return;
+      const includeBase = this.remoteReloadIncludeBase;
+      this.remoteReloadIncludeBase = false;
+      const runReload = () => {
+        if (this.isUnloaded) return;
+        void this.reloadLibraryFromDisk({ includeBase }).then(() => {
+          if (!this.isUnloaded) {
+            this.refreshViews();
+          }
+        });
+      };
+      if (
+        this.syncWaiter &&
+        isVaultSyncBusy(this.app as unknown as SyncPluginHostApp)
+      ) {
+        this.syncWaiter.whenSettled(() => runReload());
+      } else {
+        runReload();
+      }
+    }, 300);
+  }
+
+  async reloadLibraryFromDisk(options?: {
+    includeBase?: boolean;
+  }): Promise<void> {
+    const includeBase = options?.includeBase !== false;
+    if (includeBase) {
+      const [lib, log, opsRes] = await Promise.all([
+        this.storage.loadLibrary(),
+        this.storage.loadActivityLog(),
+        this.userOpsStore.readAllAndMerge(),
+      ]);
+      this.baseLibrary = lib;
+      this.activityLog = log;
+      this.library = materializeLibrary(this.baseLibrary, opsRes.state);
+      return;
+    }
+    const opsRes = await this.userOpsStore.readAllAndMerge();
+    this.library = materializeLibrary(this.baseLibrary, opsRes.state);
   }
 
   async activateView(): Promise<void> {
@@ -258,38 +441,224 @@ export default class GameeerPlugin extends Plugin {
     gameId: string,
     patch: Partial<Pick<GameRecord, "status" | "rating" | "shortReview" | "notePath">>
   ): Promise<void> {
-    const idx = this.library.games.findIndex((g) => g.id === gameId);
-    if (idx < 0) return;
+    const canonicalId = this.resolveCanonicalGameId(gameId);
+    const card = this.library.games.find((g) => g.id === canonicalId);
+    if (!card) return;
 
-    const nowIso = new Date().toISOString();
-    const updatedGames = [...this.library.games];
-    updatedGames[idx] = {
-      ...updatedGames[idx],
-      ...patch,
-      userUpdatedAt: nowIso,
-    };
+    const keyRefs: OpKeyRef[] = [];
+    if (patch.status !== undefined) {
+      keyRefs.push({
+        bucket: "fields",
+        key: makeFieldOpKey(canonicalId, "status"),
+      });
+    }
+    if (patch.rating !== undefined) {
+      keyRefs.push({
+        bucket: "fields",
+        key: makeFieldOpKey(canonicalId, "rating"),
+      });
+    }
+    if (patch.shortReview !== undefined) {
+      keyRefs.push({
+        bucket: "fields",
+        key: makeFieldOpKey(canonicalId, "shortReview"),
+      });
+    }
+    if (patch.notePath !== undefined) {
+      keyRefs.push({
+        bucket: "fields",
+        key: makeFieldOpKey(canonicalId, "notePath"),
+      });
+    }
+    if (keyRefs.length === 0) return;
 
-    this.lastInternalWriteAt = Date.now();
-    this.library = await this.storage.saveLibrary({
-      ...this.library,
-      updatedAt: nowIso,
-      games: updatedGames,
-    });
+    const ts = getNextMonotonicTimestamp(
+      this.userOpsStore.getWatermark(),
+      keyRefs,
+      Date.now(),
+      parseIsoTimestamp(card.userUpdatedAt)
+    );
+
+    const ops: FieldOp[] = [];
+    if (patch.status !== undefined) {
+      ops.push({
+        v: 1,
+        op: "field",
+        gameId: canonicalId,
+        field: "status",
+        value: patch.status,
+        updatedAt: ts,
+      });
+    }
+    if (patch.rating !== undefined) {
+      ops.push({
+        v: 1,
+        op: "field",
+        gameId: canonicalId,
+        field: "rating",
+        value: patch.rating,
+        updatedAt: ts,
+      });
+    }
+    if (patch.shortReview !== undefined) {
+      ops.push({
+        v: 1,
+        op: "field",
+        gameId: canonicalId,
+        field: "shortReview",
+        value: patch.shortReview,
+        updatedAt: ts,
+      });
+    }
+    if (patch.notePath !== undefined) {
+      ops.push({
+        v: 1,
+        op: "field",
+        gameId: canonicalId,
+        field: "notePath",
+        value: patch.notePath,
+        updatedAt: ts,
+      });
+    }
+
+    const nextState = await this.userOpsStore.enqueueAppend(
+      ops,
+      () => this.baseLibrary
+    );
+    this.library = materializeLibrary(this.baseLibrary, nextState);
   }
 
   async mergeGames(primaryId: string, secondaryId: string): Promise<GameRecord | null> {
-    const nowIso = new Date().toISOString();
-    const res = mergeTwoGames(this.library.games, primaryId, secondaryId, nowIso);
-    if (!res) return null;
+    const canonPrimary = this.resolveCanonicalGameId(primaryId);
+    const canonSecondary = this.resolveCanonicalGameId(secondaryId);
+    if (canonPrimary === canonSecondary) return null;
 
-    this.lastInternalWriteAt = Date.now();
-    this.library = await this.storage.saveLibrary({
-      ...this.library,
-      updatedAt: nowIso,
-      games: res.games,
+    const primary = this.library.games.find((g) => g.id === canonPrimary);
+    const secondary = this.library.games.find((g) => g.id === canonSecondary);
+    if (!primary || !secondary) return null;
+
+    const watermark = this.userOpsStore.getWatermark();
+    const keyRefs: OpKeyRef[] = [
+      { bucket: "mergeAliases", key: canonSecondary },
+      { bucket: "fields", key: makeFieldOpKey(canonPrimary, "status") },
+      { bucket: "fields", key: makeFieldOpKey(canonPrimary, "rating") },
+      { bucket: "fields", key: makeFieldOpKey(canonPrimary, "shortReview") },
+      { bucket: "fields", key: makeFieldOpKey(canonPrimary, "notePath") },
+    ];
+    for (const entry of secondary.platforms) {
+      keyRefs.push({
+        bucket: "entryAssigns",
+        key: makePlatformEntryKey(entry.platform, entry.externalId),
+      });
+    }
+
+    const floorMs = Math.max(
+      parseIsoTimestamp(primary.userUpdatedAt),
+      parseIsoTimestamp(secondary.userUpdatedAt)
+    );
+    const ts = getNextMonotonicTimestamp(watermark, keyRefs, Date.now(), floorMs);
+
+    const ops: UserOpRecord[] = [];
+    for (const entry of secondary.platforms) {
+      ops.push({
+        v: 1,
+        op: "entryAssign",
+        entryKey: makePlatformEntryKey(entry.platform, entry.externalId),
+        targetGameId: canonPrimary,
+        updatedAt: ts,
+      });
+    }
+    ops.push({
+      v: 1,
+      op: "mergeAlias",
+      fromGameId: canonSecondary,
+      toGameId: canonPrimary,
+      updatedAt: ts,
     });
+
+    const nextStatus =
+      primary.status !== "untagged" ? primary.status : secondary.status;
+    if (
+      nextStatus !== primary.status ||
+      (nextStatus !== "untagged" &&
+        (secondary.status !== "untagged" ||
+          Boolean(watermark.fields[makeFieldOpKey(canonSecondary, "status")])))
+    ) {
+      ops.push({
+        v: 1,
+        op: "field",
+        gameId: canonPrimary,
+        field: "status",
+        value: nextStatus,
+        updatedAt: ts,
+      });
+    }
+
+    const nextRating = primary.rating > 0 ? primary.rating : secondary.rating;
+    if (
+      nextRating !== primary.rating ||
+      (nextRating > 0 &&
+        (secondary.rating > 0 ||
+          Boolean(watermark.fields[makeFieldOpKey(canonSecondary, "rating")])))
+    ) {
+      ops.push({
+        v: 1,
+        op: "field",
+        gameId: canonPrimary,
+        field: "rating",
+        value: nextRating,
+        updatedAt: ts,
+      });
+    }
+
+    const nextShortReview =
+      primary.shortReview &&
+      secondary.shortReview &&
+      primary.shortReview !== secondary.shortReview
+        ? `${primary.shortReview}\n${secondary.shortReview}`
+        : primary.shortReview || secondary.shortReview || "";
+    if (
+      nextShortReview !== primary.shortReview ||
+      (nextShortReview !== "" &&
+        (secondary.shortReview !== "" ||
+          Boolean(
+            watermark.fields[makeFieldOpKey(canonSecondary, "shortReview")]
+          )))
+    ) {
+      ops.push({
+        v: 1,
+        op: "field",
+        gameId: canonPrimary,
+        field: "shortReview",
+        value: nextShortReview,
+        updatedAt: ts,
+      });
+    }
+
+    const nextNotePath = primary.notePath || secondary.notePath || "";
+    if (
+      nextNotePath !== primary.notePath ||
+      (nextNotePath !== "" &&
+        (secondary.notePath !== "" ||
+          Boolean(watermark.fields[makeFieldOpKey(canonSecondary, "notePath")])))
+    ) {
+      ops.push({
+        v: 1,
+        op: "field",
+        gameId: canonPrimary,
+        field: "notePath",
+        value: nextNotePath,
+        updatedAt: ts,
+      });
+    }
+
+    const nextState = await this.userOpsStore.enqueueAppend(
+      ops,
+      () => this.baseLibrary
+    );
+    this.library = materializeLibrary(this.baseLibrary, nextState);
     this.refreshViews();
-    return res.merged;
+    return this.library.games.find((g) => g.id === canonPrimary) ?? null;
   }
 
   async splitGamePlatform(
@@ -297,16 +666,69 @@ export default class GameeerPlugin extends Plugin {
     platform: GamePlatform,
     externalId: string
   ): Promise<boolean> {
-    const nowIso = new Date().toISOString();
-    const res = splitPlatformEntry(this.library.games, gameId, platform, externalId, nowIso);
-    if (!res) return false;
+    const canonicalId = this.resolveCanonicalGameId(gameId);
+    const target = this.library.games.find((g) => g.id === canonicalId);
+    if (!target || target.platforms.length <= 1) return false;
 
-    this.lastInternalWriteAt = Date.now();
-    this.library = await this.storage.saveLibrary({
-      ...this.library,
-      updatedAt: nowIso,
-      games: res.games,
-    });
+    const entry = target.platforms.find(
+      (p) => p.platform === platform && p.externalId === externalId
+    );
+    if (!entry) return false;
+
+    let newGameId = `${entry.platform}-${entry.externalId}`;
+    if (this.library.games.some((g) => g.id === newGameId)) {
+      newGameId = `${newGameId}-${Date.now()}`;
+    }
+
+    const entryKey = makePlatformEntryKey(entry.platform, entry.externalId);
+    const watermark = this.userOpsStore.getWatermark();
+    const ts = getNextMonotonicTimestamp(
+      watermark,
+      [
+        { bucket: "entryAssigns", key: entryKey },
+        { bucket: "mergeAliases", key: newGameId },
+      ],
+      Date.now(),
+      parseIsoTimestamp(target.userUpdatedAt)
+    );
+
+    const coverUrl = entry.coverUrl || target.coverUrl || undefined;
+    const fallbackCoverUrl =
+      entry.fallbackCoverUrl || target.fallbackCoverUrl || undefined;
+
+    const assignOp: EntryAssignOp = {
+      v: 1,
+      op: "entryAssign",
+      entryKey,
+      targetGameId: newGameId,
+      updatedAt: ts,
+      detachedTitle: entry.title,
+      ...(coverUrl ? { detachedCoverUrl: coverUrl } : {}),
+      ...(fallbackCoverUrl ? { detachedFallbackCoverUrl: fallbackCoverUrl } : {}),
+      ...(target.releaseYear !== undefined
+        ? { detachedReleaseYear: target.releaseYear }
+        : {}),
+      ...(target.genres.length > 0
+        ? { detachedGenres: [...target.genres] }
+        : {}),
+    };
+
+    const ops: UserOpRecord[] = [assignOp];
+    if (watermark.mergeAliases[newGameId]?.toGameId) {
+      ops.push({
+        v: 1,
+        op: "mergeAlias",
+        fromGameId: newGameId,
+        toGameId: null,
+        updatedAt: ts,
+      });
+    }
+
+    const nextState = await this.userOpsStore.enqueueAppend(
+      ops,
+      () => this.baseLibrary
+    );
+    this.library = materializeLibrary(this.baseLibrary, nextState);
     this.refreshViews();
     return true;
   }
@@ -314,35 +736,124 @@ export default class GameeerPlugin extends Plugin {
   async addManualGameEntry(
     input: ManualGameInput
   ): Promise<{ record: GameRecord; mergedIntoExisting: boolean }> {
-    const nowIso = new Date().toISOString();
-    const res = addManualGame(this.library.games, input, nowIso);
-    let games = res.games;
-    let record = res.record;
+    const title = input.title.trim();
+    const hours = roundHours(input.playtimeHours);
+    const externalId =
+      input.externalId?.trim() ||
+      `manual-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+    const entryKey = makePlatformEntryKey(input.platform, externalId);
+    const normalized = normalizeGameTitle(title);
 
-    if (
-      Platform.isDesktop &&
-      this.settings.saveCoversLocally &&
-      (record.coverUrl || record.fallbackCoverUrl)
-    ) {
-      const savedPath = await downloadCoverForGame(
-        this.app,
-        record,
-        this.settings.dataFolder
+    let existingMatch = this.library.games.find((g) =>
+      g.platforms.some(
+        (p) => p.platform === input.platform && p.externalId === externalId
+      )
+    );
+    if (!existingMatch && normalized) {
+      existingMatch = this.library.games.find(
+        (g) => g.normalizedTitle === normalized
       );
-      if (savedPath) {
-        record = { ...record, localCoverPath: savedPath };
-        games = games.map((g) => (g.id === record.id ? record : g));
-      }
     }
 
-    this.lastInternalWriteAt = Date.now();
-    this.library = await this.storage.saveLibrary({
-      ...this.library,
-      updatedAt: nowIso,
-      games,
-    });
+    const mergedIntoExisting = Boolean(existingMatch);
+    const targetGameId = existingMatch
+      ? existingMatch.id
+      : `${input.platform}-${externalId}`;
+    const coverUrl = input.coverUrl?.trim() || undefined;
+    const description = input.description?.trim() || undefined;
+
+    let savedLocalCoverPath: string | undefined;
+    if (Platform.isDesktop && this.settings.saveCoversLocally && coverUrl) {
+      const tempRecord: GameRecord = {
+        id: targetGameId,
+        normalizedTitle: normalized || targetGameId,
+        title,
+        coverUrl,
+        genres: [],
+        platforms: [],
+        playtimeHours: hours,
+        playtime2WeeksHours: 0,
+        syncedAt: "",
+        status: input.status,
+        rating: 0,
+        shortReview: "",
+        notePath: "",
+      };
+      savedLocalCoverPath =
+        (await downloadCoverForGame(
+          this.app,
+          tempRecord,
+          this.settings.dataFolder
+        )) ?? undefined;
+    }
+
+    const watermark = this.userOpsStore.getWatermark();
+    const ts = getNextMonotonicTimestamp(
+      watermark,
+      [
+        { bucket: "manualEntries", key: entryKey },
+        { bucket: "fields", key: makeFieldOpKey(targetGameId, "status") },
+      ],
+      Date.now(),
+      existingMatch ? parseIsoTimestamp(existingMatch.userUpdatedAt) : 0
+    );
+    const nowIso = new Date(ts).toISOString();
+
+    const manualOp: ManualEntryOp = {
+      v: 1,
+      op: "manualEntry",
+      entryKey,
+      gameId: targetGameId,
+      platform: input.platform,
+      externalId,
+      title,
+      ...(coverUrl ? { coverUrl } : {}),
+      ...(savedLocalCoverPath ? { localCoverPath: savedLocalCoverPath } : {}),
+      ...(input.releaseYear !== undefined
+        ? { releaseYear: input.releaseYear }
+        : {}),
+      ...(input.genres && input.genres.length > 0
+        ? { genres: [...input.genres] }
+        : {}),
+      ...(description ? { description } : {}),
+      playtimeHours: hours,
+      ...(hours > 0 ? { lastPlayedAt: nowIso } : {}),
+      createdAt: ts,
+      updatedAt: ts,
+    };
+
+    const ops: UserOpRecord[] = [manualOp];
+    if (
+      (!existingMatch || existingMatch.status === "untagged") &&
+      input.status !== "untagged"
+    ) {
+      ops.push({
+        v: 1,
+        op: "field",
+        gameId: targetGameId,
+        field: "status",
+        value: input.status,
+        updatedAt: ts,
+      });
+    }
+
+    const nextState = await this.userOpsStore.enqueueAppend(
+      ops,
+      () => this.baseLibrary
+    );
+    this.library = materializeLibrary(this.baseLibrary, nextState);
     this.refreshViews();
-    return { record, mergedIntoExisting: res.mergedIntoExisting };
+
+    const record =
+      this.library.games.find((g) =>
+        g.platforms.some(
+          (p) => p.platform === input.platform && p.externalId === externalId
+        )
+      ) ??
+      this.library.games.find((g) => g.id === targetGameId) ??
+      this.library.games[this.library.games.length - 1];
+
+    return { record, mergedIntoExisting };
   }
 
   async downloadAllCoversNow(options?: {
@@ -372,13 +883,74 @@ export default class GameeerPlugin extends Plugin {
 
       const updatedCount = res.downloaded + res.optimized;
       if (updatedCount > 0) {
-        const nowIso = new Date().toISOString();
-        this.lastInternalWriteAt = Date.now();
-        this.library = await this.storage.saveLibrary({
-          ...this.library,
-          updatedAt: nowIso,
-          games: res.games,
+        const nowMs = Date.now();
+        const nowIso = new Date(nowMs).toISOString();
+        const coverById = new Map<string, string>();
+        for (const g of res.games) {
+          if (g.localCoverPath) {
+            coverById.set(g.id, g.localCoverPath);
+          }
+        }
+
+        let baseChanged = false;
+        const baseGameIds = new Set<string>();
+        const nextBaseGames = this.baseLibrary.games.map((baseGame) => {
+          baseGameIds.add(baseGame.id);
+          const nextCover = coverById.get(baseGame.id);
+          if (nextCover && nextCover !== baseGame.localCoverPath) {
+            baseChanged = true;
+            return { ...baseGame, localCoverPath: nextCover };
+          }
+          return baseGame;
         });
+
+        if (baseChanged) {
+          this.isWritingBaseLibrary = true;
+          try {
+            this.baseLibrary = await this.storage.saveBaseLibrary({
+              ...this.baseLibrary,
+              updatedAt: nowIso,
+              games: nextBaseGames,
+            });
+          } finally {
+            this.isWritingBaseLibrary = false;
+            this.lastBaseWriteAt = Date.now();
+          }
+        }
+
+        const watermark = this.userOpsStore.getWatermark();
+        const nonBaseGames = res.games.filter(
+          (g) => !baseGameIds.has(g.id) && Boolean(g.localCoverPath)
+        );
+        if (nonBaseGames.length > 0) {
+          const ts = getNextMonotonicTimestamp(
+            watermark,
+            nonBaseGames.map((g) => ({ bucket: "localCovers", key: g.id })),
+            nowMs
+          );
+          const coverOps: LocalCoverOp[] = [];
+          for (const g of nonBaseGames) {
+            const path = g.localCoverPath;
+            if (!path) continue;
+            if (watermark.localCovers[g.id]?.localCoverPath !== path) {
+              coverOps.push({
+                v: 1,
+                op: "localCover",
+                gameId: g.id,
+                localCoverPath: path,
+                updatedAt: ts,
+              });
+            }
+          }
+          if (coverOps.length > 0) {
+            await this.userOpsStore.enqueueAppend(
+              coverOps,
+              () => this.baseLibrary
+            );
+          }
+        }
+
+        this.rematerializeFromWatermark();
         this.refreshViews();
       }
 
@@ -405,32 +977,51 @@ export default class GameeerPlugin extends Plugin {
     externalId: string,
     hours: number
   ): Promise<boolean> {
-    const now = new Date();
-    const nowIso = now.toISOString();
-    const res = updatePlatformEntryHours(
-      this.library.games,
-      gameId,
-      platform,
-      externalId,
-      hours,
-      nowIso
+    const canonicalId = this.resolveCanonicalGameId(gameId);
+    const target = this.library.games.find((g) => g.id === canonicalId);
+    const entry = target?.platforms.find(
+      (p) => p.platform === platform && p.externalId === externalId
     );
-    if (!res) return false;
+    if (!target || !entry) return false;
 
-    this.lastInternalWriteAt = Date.now();
-    this.library = await this.storage.saveLibrary({
-      ...this.library,
-      updatedAt: nowIso,
-      games: res.games,
-    });
+    const cleanedHours = roundHours(hours);
+    const prevHours = entry.playtimeHours || 0;
+    const deltaHours = roundHours(cleanedHours - prevHours);
+    const entryKey = makePlatformEntryKey(platform, externalId);
 
-    if (res.deltaHours > 0) {
+    const watermark = this.userOpsStore.getWatermark();
+    const ts = getNextMonotonicTimestamp(
+      watermark,
+      [{ bucket: "platformHours", key: entryKey }],
+      Date.now(),
+      parseIsoTimestamp(entry.syncedAt)
+    );
+    const now = new Date(ts);
+    const nowIso = now.toISOString();
+
+    const op: PlatformHoursOp = {
+      v: 1,
+      op: "platformHours",
+      entryKey,
+      playtimeHours: cleanedHours,
+      ...(deltaHours > 0 ? { lastPlayedAt: nowIso } : {}),
+      updatedAt: ts,
+    };
+
+    const nextState = await this.userOpsStore.enqueueAppend(
+      [op],
+      () => this.baseLibrary
+    );
+    this.library = materializeLibrary(this.baseLibrary, nextState);
+
+    if (Platform.isDesktop && deltaHours > 0) {
       const log = await this.storage.loadActivityLog();
       const nextLog = appendActivityDeltas(
         log,
-        [{ gameId, platform, deltaHours: res.deltaHours }],
+        [{ gameId: target.id, platform, deltaHours }],
         now
       );
+      this.lastBaseWriteAt = Date.now();
       await this.storage.saveActivityLog(nextLog);
       this.activityLog = nextLog;
     }
@@ -451,18 +1042,38 @@ export default class GameeerPlugin extends Plugin {
     const hasXbox = Boolean(creds.xboxTokens?.refreshToken);
     if (!hasSteam && !hasPsn && !hasSwitch && !hasXbox) return;
 
-    const lastSyncMs = this.library.lastSyncAt
-      ? new Date(this.library.lastSyncAt).getTime()
-      : 0;
-    const intervalMs = intervalHours * 3600 * 1000;
-    if (lastSyncMs > 0 && Date.now() - lastSyncMs < intervalMs) {
-      return;
-    }
+    const runCheck = () => {
+      if (this.isUnloaded) return;
+      void this.reloadLibraryFromDisk()
+        .then(() => {
+          if (this.isUnloaded) return;
+          const lastSyncMs = this.baseLibrary.lastSyncAt
+            ? new Date(this.baseLibrary.lastSyncAt).getTime()
+            : 0;
+          const intervalMs = intervalHours * 3600 * 1000;
+          if (lastSyncMs > 0 && Date.now() - lastSyncMs < intervalMs) {
+            return;
+          }
+          if (this.startupSyncTimer !== null) {
+            window.clearTimeout(this.startupSyncTimer);
+          }
+          this.startupSyncTimer = window.setTimeout(() => {
+            this.startupSyncTimer = null;
+            if (!this.isUnloaded && !this.isSyncing) {
+              void this.syncNow({ manual: false });
+            }
+          }, 3000);
+        })
+        .catch(() => {
+          // Ignore startup disk read failures during auto-sync check.
+        });
+    };
 
-    this.startupSyncTimer = window.setTimeout(() => {
-      this.startupSyncTimer = null;
-      void this.syncNow({ manual: false });
-    }, 8000);
+    if (this.syncWaiter) {
+      this.syncWaiter.whenSettled(() => runCheck());
+    } else {
+      runCheck();
+    }
   }
 
   async syncNow(options: { manual: boolean; platform?: GamePlatform }): Promise<void> {
@@ -590,7 +1201,7 @@ export default class GameeerPlugin extends Plugin {
       if (runSteam) {
         setPlatformProgress("steam", t("sync.preparing"));
         try {
-          const steamResult = await syncSteamLibrary(creds, this.library.games, {
+          const steamResult = await syncSteamLibrary(creds, this.baseLibrary.games, {
             fetchDetails: this.settings.fetchSteamDetails,
             onProgress: (p) => setPlatformProgress("steam", p.message),
           });
@@ -725,8 +1336,24 @@ export default class GameeerPlugin extends Plugin {
       const now = new Date();
       const nowIso = now.toISOString();
 
+      const diskBase = await this.storage.loadLibrary();
+      const latestBase =
+        diskBase.games.length > 0 || this.baseLibrary.games.length === 0
+          ? diskBase
+          : this.baseLibrary;
+
+      const saveBaseLocked = async (nextBase: LibraryData): Promise<LibraryData> => {
+        this.isWritingBaseLibrary = true;
+        try {
+          return await this.storage.saveBaseLibrary(nextBase);
+        } finally {
+          this.isWritingBaseLibrary = false;
+          this.lastBaseWriteAt = Date.now();
+        }
+      };
+
       if (incomingAll.length > 0) {
-        const merged = mergePlatformGames(this.library.games, incomingAll, nowIso);
+        const merged = mergePlatformGames(latestBase.games, incomingAll, nowIso);
         let finalGames = merged.games;
 
         if (this.settings.saveCoversLocally) {
@@ -749,8 +1376,7 @@ export default class GameeerPlugin extends Plugin {
           finalGames = coverRes.games;
         }
 
-        this.lastInternalWriteAt = Date.now();
-        this.library = await this.storage.saveLibrary({
+        this.baseLibrary = await saveBaseLocked({
           version: 1,
           updatedAt: nowIso,
           lastSyncAt: nowIso,
@@ -765,9 +1391,13 @@ export default class GameeerPlugin extends Plugin {
         if (merged.deltaByGame.length > 0) {
           const log = await this.storage.loadActivityLog();
           const nextLog = appendActivityDeltas(log, merged.deltaByGame, now);
+          this.lastBaseWriteAt = Date.now();
           await this.storage.saveActivityLog(nextLog);
           this.activityLog = nextLog;
         }
+
+        const opsRes = await this.userOpsStore.readAllAndMerge();
+        this.library = materializeLibrary(this.baseLibrary, opsRes.state);
 
         if (options.manual) {
           const baseText = t("sync.doneSummary", {
@@ -782,24 +1412,26 @@ export default class GameeerPlugin extends Plugin {
           );
         }
       } else if (errors.length > 0) {
-        this.lastInternalWriteAt = Date.now();
-        this.library = await this.storage.saveLibrary({
-          ...this.library,
+        this.baseLibrary = await saveBaseLocked({
+          ...latestBase,
           updatedAt: nowIso,
           lastSyncError: errors.join("; "),
         });
+        const opsRes = await this.userOpsStore.readAllAndMerge();
+        this.library = materializeLibrary(this.baseLibrary, opsRes.state);
         this.syncState.lastRunFinishedAt = nowIso;
         if (options.manual) {
           new Notice(t("sync.failedNotice", { error: errors.join("; ") }));
         }
       } else {
-        this.lastInternalWriteAt = Date.now();
-        this.library = await this.storage.saveLibrary({
-          ...this.library,
+        this.baseLibrary = await saveBaseLocked({
+          ...latestBase,
           updatedAt: nowIso,
           lastSyncAt: nowIso,
           lastSyncError: undefined,
         });
+        const opsRes = await this.userOpsStore.readAllAndMerge();
+        this.library = materializeLibrary(this.baseLibrary, opsRes.state);
         this.syncState.lastRunFinishedAt = nowIso;
         if (options.manual) {
           new Notice(t("sync.doneNoChanges"));
@@ -808,12 +1440,18 @@ export default class GameeerPlugin extends Plugin {
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
       const nowIso = new Date().toISOString();
-      this.lastInternalWriteAt = Date.now();
-      this.library = await this.storage.saveLibrary({
-        ...this.library,
-        updatedAt: nowIso,
-        lastSyncError: message,
-      });
+      this.isWritingBaseLibrary = true;
+      try {
+        this.baseLibrary = await this.storage.saveBaseLibrary({
+          ...this.baseLibrary,
+          updatedAt: nowIso,
+          lastSyncError: message,
+        });
+      } finally {
+        this.isWritingBaseLibrary = false;
+        this.lastBaseWriteAt = Date.now();
+      }
+      this.rematerializeFromWatermark();
       this.syncState.lastRunFinishedAt = nowIso;
       if (options.manual) {
         new Notice(t("sync.failedNotice", { error: message }));
