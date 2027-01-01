@@ -24,6 +24,16 @@ import {
   loadDesktopCredentials,
   mergePlatformGames,
 } from "./storage";
+import { type RegisterCliHandlerFn, registerGameeerCli } from "./cli";
+
+function getOptionalCliRegistrar(plugin: Plugin): RegisterCliHandlerFn | undefined {
+  const candidate = plugin as unknown as { registerCliHandler?: RegisterCliHandlerFn };
+  const fn = candidate.registerCliHandler;
+  if (typeof fn !== "function") return undefined;
+  return (command, description, flags, handler) => {
+    fn.call(plugin, command, description, flags, handler);
+  };
+}
 import {
   ActivityLogData,
   DEFAULT_SETTINGS,
@@ -129,6 +139,7 @@ export default class GameeerPlugin extends Plugin {
   private dataFolderReloadTimer: number | null = null;
   private isWritingBaseLibrary = false;
   private lastBaseWriteAt = 0;
+  private libraryLoaded = false;
   private isUnloaded = false;
 
   async onload(): Promise<void> {
@@ -223,6 +234,27 @@ export default class GameeerPlugin extends Plugin {
         }
         this.scheduleDesktopAutoSync();
       });
+    });
+
+    registerGameeerCli({
+      isDesktop: () => Platform.isDesktop,
+      isSyncing: () => this.isSyncing,
+      ensureReady: async () => {
+        if (!this.libraryLoaded) {
+          await this.reloadLibraryFromDisk();
+        }
+      },
+      getLibrary: () => this.library,
+      getSyncStateSummary: () => ({
+        lastRunAdded: this.syncState.lastRunAdded ?? 0,
+        lastRunUpdated: this.syncState.lastRunUpdated ?? 0,
+        lastRunFinishedAt: this.syncState.lastRunFinishedAt ?? null,
+        platforms: this.syncState.platforms,
+      }),
+      syncNow: async (platform) => {
+        await this.syncNow({ manual: false, platform });
+      },
+      registerCliHandler: getOptionalCliRegistrar(this),
     });
   }
 
@@ -349,6 +381,7 @@ export default class GameeerPlugin extends Plugin {
       this.baseLibrary = lib;
       this.activityLog = log;
       this.library = materializeLibrary(this.baseLibrary, opsRes.state);
+      this.libraryLoaded = true;
       return;
     }
     const opsRes = await this.userOpsStore.readAllAndMerge();
